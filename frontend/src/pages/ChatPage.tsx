@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import ChatWindow from '../components/Chat/ChatWindow';
 import ModelSelector from '../components/Chat/ModelSelector';
+import ThinkingModeSelector from '../components/Chat/ThinkingModeSelector';
 import IndexingIndicator from '../components/Chat/IndexingIndicator';
 import { resetInitialization } from '../store/slices/configSlice';
 import { setCurrentSession } from '../store/slices/chatSlice';
@@ -60,6 +61,7 @@ function ChatPage(): React.ReactElement {
     <div className="chat-page">
       <div className="chat-header">
         <ModelSelector />
+        <ThinkingModeSelector />
         <IndexingIndicator />
       </div>
       <ChatWindow sessionId={sessionId} />

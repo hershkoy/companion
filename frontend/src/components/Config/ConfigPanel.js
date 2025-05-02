@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { updateConfig } from '../../store/slices/configSlice';
+import ThinkingModeSelector from '../Chat/ThinkingModeSelector';
 
 const ConfigPanel = ({ sessionId }) => {
   const dispatch = useDispatch();
@@ -92,6 +93,7 @@ const ConfigPanel = ({ sessionId }) => {
         />
       </div>
 
+      <ThinkingModeSelector />
       <button type="submit">Save Configuration</button>
     </form>
   );
