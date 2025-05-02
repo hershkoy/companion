@@ -1,0 +1,10 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# SQLITE3:
+example:
+sqlite3 backend\database.db "SELECT * FROM sessions;"
+
+chat-20250430-021244-dd85b4|New Chat|2025-04-30 02:12:44.849737|2025-04-30 02:13:03.467090

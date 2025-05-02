@@ -18,7 +18,11 @@ export const fetchSessions = createAsyncThunk(
   'chat/fetchSessions',
   async () => {
     const response = await apiClient.get('/sessions');
-    return response.data.sessions;
+    // Map session_id to id for each session
+    return (Array.isArray(response.data) ? response.data : response.data.sessions).map((s: any) => ({
+      ...s,
+      id: s.session_id || s.id,
+    }));
   }
 );
 

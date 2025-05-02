@@ -18,21 +18,17 @@ function ChatPage(): React.ReactElement {
   const dispatch = useDispatch();
   const { isLoading, error } = useInitialization(sessionId);
 
-  useEffect(() => {
-    if (!sessionId) {
-      navigate('/', { replace: true });
-      return;
-    }
+  console.log('[ChatPage] sessionId:', sessionId);
 
-    dispatch(setCurrentSession(sessionId));
-  }, [sessionId, navigate, dispatch]);
+  useEffect(() => {
+    console.log('[ChatPage] useEffect triggered. sessionId:', sessionId);
+    if (sessionId) {
+      dispatch(setCurrentSession(sessionId));
+    }
+  }, [sessionId, dispatch]);
 
   // Start GPU status polling
   useGpuStatus();
-
-  if (!sessionId) {
-    return <LoadingFallback />;
-  }
 
   if (isLoading) {
     return <LoadingFallback />;
@@ -64,7 +60,7 @@ function ChatPage(): React.ReactElement {
         <ThinkingModeSelector />
         <IndexingIndicator />
       </div>
-      <ChatWindow sessionId={sessionId} />
+      {sessionId ? <ChatWindow sessionId={sessionId} /> : null}
     </div>
   );
 }

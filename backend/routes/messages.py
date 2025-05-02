@@ -2,36 +2,32 @@ from datetime import datetime
 from flask import Blueprint, jsonify, request
 from backend.models.message import Message
 from backend.models.session_config import SessionConfig
+from backend.database import Database
+import os
 
 # Add url_prefix to match other routes
 bp = Blueprint('messages', __name__, url_prefix='/api')
 
 @bp.route('/sessions/<session_id>/messages', methods=['GET'])
 def get_messages(session_id: str):
-    """Fetch messages for a session."""
-    # TODO: Implement database query
-    # For now, return mock data
-    messages = [
-        Message(
-            message_id=1,
-            session_id=session_id,
-            role="user",
-            content="Hello, how can you help me today?",
-            created_at=datetime.now()
-        ),
-        Message(
-            message_id=2,
-            session_id=session_id,
-            role="assistant",
-            content="I'm here to help! What would you like to know?",
-            created_at=datetime.now()
-        )
+    """Fetch messages for a session from the database."""
+    db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "database.db")
+    db = Database(db_path=db_path)
+    messages = db.get_messages(session_id)
+    # Map DB fields to API fields
+    api_messages = [
+        {
+            'id': f"msg-{i}",  # Generate a unique id if not present
+            'role': m['type'],
+            'content': m['text'],
+            'timestamp': m.get('created_at', ''),
+        } for i, m in enumerate(messages)
     ]
-    return jsonify([msg.model_dump() for msg in messages])
+    return jsonify(api_messages)
 
 @bp.route('/sessions/<session_id>/messages', methods=['POST'])
 def send_message(session_id: str):
-    """Send a new message and get AI response."""
+    """Send a new message and get AI response. Save both user and assistant messages to the database."""
     data = request.get_json()
     
     if not data or 'content' not in data:
@@ -45,27 +41,22 @@ def send_message(session_id: str):
         thinking_mode=data.get('thinking_mode', 'hybrid')
     )
     
-    # Create user message
-    user_msg = Message(
-        message_id=1,  # TODO: Get next ID from DB
-        session_id=session_id,
-        role="user",
-        content=data['content'],
-        created_at=datetime.now()
-    )
+    db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "database.db")
+    db = Database(db_path=db_path)
     
-    # TODO: Save user message to database
+    # Save user message to database
+    db.add_message(session_id, 'user', data['content'])
     
-    # TODO: Call RAG service to generate response
+    # TODO: Call RAG/LLM service to generate response
     # For now, return mock response
-    assistant_msg = Message(
-        message_id=2,  # TODO: Get next ID from DB
-        session_id=session_id,
-        role="assistant",
-        content=f"This is a mock response using {config.thinking_mode} mode.",
-        created_at=datetime.now()
-    )
+    assistant_response = f"This is a mock response using {config.thinking_mode} mode."
     
-    # TODO: Save assistant message to database
+    # Save assistant message to database
+    db.add_message(session_id, 'assistant', assistant_response)
     
-    return jsonify(assistant_msg.model_dump()) 
+    # Return the assistant message
+    return jsonify({
+        'role': 'assistant',
+        'content': assistant_response,
+        'timestamp': datetime.now().isoformat()
+    }) 

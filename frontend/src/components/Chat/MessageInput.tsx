@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../hooks/redux';
-import { sendMessage } from '../../store/slices/chatSlice';
+import { sendMessage, createSession, setCurrentSession, fetchSessions } from '../../store/slices/chatSlice';
 import ThinkingModeSelector from './ThinkingModeSelector';
+import { useNavigate } from 'react-router-dom';
 
 interface MessageInputProps {
   sessionId: string;
@@ -9,6 +10,7 @@ interface MessageInputProps {
 
 const MessageInput: React.FC<MessageInputProps> = ({ sessionId }) => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const [content, setContent] = useState('');
   const { thinkingMode } = useAppSelector(state => state.config);
   const { status } = useAppSelector(state => state.chat);
@@ -18,9 +20,19 @@ const MessageInput: React.FC<MessageInputProps> = ({ sessionId }) => {
     if (!content.trim()) return;
 
     try {
+      let sid = sessionId;
+      // If no sessionId, create a new session first
+      if (!sid) {
+        const session = await dispatch(createSession('New Chat')).unwrap();
+        sid = session.id;
+        dispatch(setCurrentSession(sid));
+        dispatch(fetchSessions());
+        // Change the URL to the new session without reloading
+        navigate(`/chat/${sid}`, { replace: true });
+      }
       await dispatch(
         sendMessage({
-          sessionId,
+          sessionId: sid,
           content: content.trim(),
         })
       ).unwrap();

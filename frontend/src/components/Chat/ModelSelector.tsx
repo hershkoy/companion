@@ -1,12 +1,18 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../../hooks/redux';
-import { updateConfig, resetInitialization } from '../../store/slices/configSlice';
+import { updateConfig, resetInitialization, fetchModels } from '../../store/slices/configSlice';
 import { ModelConfig } from '../../types/chat';
 import './ModelSelector.css';
 
 function ModelSelector(): React.ReactElement {
   const dispatch = useAppDispatch();
   const { modelList, currentModel, status } = useAppSelector(state => state.config);
+
+  useEffect(() => {
+    if ((status === 'idle' || status === 'failed') && modelList.length === 0) {
+      dispatch(fetchModels());
+    }
+  }, [dispatch, status, modelList.length]);
 
   console.log('[ModelSelector] modelList:', modelList, 'currentModel:', currentModel, 'status:', status);
 

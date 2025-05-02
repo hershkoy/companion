@@ -28,7 +28,11 @@ function App(): React.ReactElement {
           <Route path="/config" element={<ConfigPage />} />
           <Route
             path="/"
-            element={<Navigate to={`/chat/${generateSessionId()}`} replace />}
+            element={
+              <MainLayout>
+                <ChatPage />
+              </MainLayout>
+            }
           />
         </Routes>
       </Suspense>

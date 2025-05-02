@@ -3,23 +3,27 @@ import uuid
 from flask import Blueprint, jsonify, request
 from ..models.session import Session
 from ..models.session_config import SessionConfig
+from ..database import Database
+import os
 
 bp = Blueprint('sessions', __name__, url_prefix='/api/sessions')
 
 @bp.route('', methods=['GET'])
 def list_sessions():
-    """List all chat sessions."""
-    # TODO: Implement database query
-    # For now, return mock data
-    sessions = [
-        Session(
-            session_id="chat-20240315-123456-abc",
-            title="Test Chat",
-            created_at=datetime.now(),
-            updated_at=datetime.now()
-        )
+    """List all chat sessions from the database."""
+    db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "database.db")
+    db = Database(db_path=db_path)
+    sessions = db.get_sessions()
+    # Convert DB format to API format (id -> session_id, etc.)
+    api_sessions = [
+        {
+            'session_id': s['id'],
+            'title': s['title'],
+            'created_at': s['created_at'],
+            'updated_at': s['updated_at']
+        } for s in sessions
     ]
-    return jsonify([session.model_dump() for session in sessions])
+    return jsonify(api_sessions)
 
 @bp.route('', methods=['POST'])
 def create_session():
