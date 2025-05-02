@@ -21,7 +21,7 @@ export interface ConfigState {
   idleThreshold: number;
   status: string;
   error: string | null;
-  isInitialized: boolean;
+  isInitialized: { [sessionId: string]: boolean };
 }
 
 export interface GPUState {

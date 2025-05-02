@@ -12,8 +12,9 @@ import { useInitialization } from '../hooks/useInitialization';
 import LoadingFallback from '../components/Common/LoadingFallback';
 import './ChatPage.css';
 
-function ChatPage(): React.ReactElement {
+function ChatPage(props): React.ReactElement {
   const { sessionId } = useParams<{ sessionId: string }>();
+  console.log('[ChatPage] RENDER', { props, sessionId, key: props?.key });
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { isLoading, error } = useInitialization(sessionId);
@@ -29,6 +30,13 @@ function ChatPage(): React.ReactElement {
 
   // Start GPU status polling
   useGpuStatus();
+
+  useEffect(() => {
+    console.log('[ChatPage] MOUNT', { props, sessionId, key: props?.key });
+    return () => {
+      console.log('[ChatPage] UNMOUNT', { props, sessionId, key: props?.key });
+    };
+  }, [sessionId]);
 
   if (isLoading) {
     return <LoadingFallback />;

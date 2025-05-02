@@ -31,7 +31,15 @@ export const fetchMessages = createAsyncThunk(
   'chat/fetchMessages',
   async (sessionId: string) => {
     const response = await apiClient.get(`/sessions/${sessionId}/messages`);
-    return response.data.messages;
+    console.log('[fetchMessages] API response:', response.data);
+    // Support both array and object response formats
+    if (Array.isArray(response.data)) {
+      return response.data;
+    } else if (response.data && Array.isArray(response.data.messages)) {
+      return response.data.messages;
+    } else {
+      return [];
+    }
   }
 );
 
@@ -129,8 +137,10 @@ const chatSlice = createSlice({
         state.status = 'loading';
       })
       .addCase(fetchMessages.fulfilled, (state, action) => {
+        console.log('[fetchMessages.fulfilled] payload:', action.payload);
         state.status = 'succeeded';
         state.messages = action.payload;
+        console.log('[fetchMessages.fulfilled] state.messages:', state.messages);
       })
       .addCase(fetchMessages.rejected, (state, action) => {
         state.status = 'failed';

@@ -1,5 +1,5 @@
-import React, { Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, useEffect } from 'react';
+import { Routes, Route, useLocation, Outlet } from 'react-router-dom';
 import ChatPage from './pages/ChatPage';
 import ConfigPage from './pages/ConfigPage';
 import MainLayout from './components/Layout/MainLayout';
@@ -12,32 +12,58 @@ const generateSessionId = (): string => {
   return `chat-${timestamp}-${random}`;
 };
 
+function MainLayoutWithLogs(props) {
+  useEffect(() => {
+    console.log('[MainLayoutWithLogs] MOUNT', props);
+    return () => {
+      console.log('[MainLayoutWithLogs] UNMOUNT', props);
+    };
+  }, []);
+  return <MainLayout {...props}><Outlet /></MainLayout>;
+}
+
+function ChatPageWithLogs(props) {
+  useEffect(() => {
+    console.log('[ChatPageWithLogs] MOUNT', props);
+    return () => {
+      console.log('[ChatPageWithLogs] UNMOUNT', props);
+    };
+  }, []);
+  return <ChatPage {...props} />;
+}
+
 function App(): React.ReactElement {
+  console.log('[App] RENDER');
+  const location = useLocation();
+  useEffect(() => {
+    console.log('[App] MOUNT');
+    return () => {
+      console.log('[App] UNMOUNT');
+    };
+  }, []);
+  useEffect(() => {
+    console.log('[App] Route changed:', location.pathname);
+  }, [location]);
   return (
     <div className="app">
-      <Suspense fallback={<LoadingFallback />}>
+      <Suspense fallback={<LoadingFallbackWithLog />}>
         <Routes>
-          <Route
-            path="/chat/:sessionId"
-            element={
-              <MainLayout>
-                <ChatPage />
-              </MainLayout>
-            }
-          />
-          <Route path="/config" element={<ConfigPage />} />
-          <Route
-            path="/"
-            element={
-              <MainLayout>
-                <ChatPage />
-              </MainLayout>
-            }
-          />
+          <Route path="/" element={<MainLayoutWithLogs />}>
+            <Route index element={<ChatPageWithLogs />} />
+            <Route path="chat/:sessionId" element={<ChatPageWithLogs />} />
+            <Route path="config" element={<ConfigPage />} />
+          </Route>
         </Routes>
       </Suspense>
     </div>
   );
+}
+
+function LoadingFallbackWithLog() {
+  useEffect(() => {
+    console.log('[Suspense] LoadingFallback shown');
+  }, []);
+  return <LoadingFallback />;
 }
 
 export default App;

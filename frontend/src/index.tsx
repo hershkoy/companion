@@ -7,18 +7,22 @@ import App from './App';
 import './styles/globals.css';
 import reportWebVitals from './reportWebVitals';
 
+console.log('[index.tsx] Top-level script loaded');
+
 const container = document.getElementById('root');
 if (!container) throw new Error('Failed to find the root element');
 const root = createRoot(container);
 
+console.log('[index.tsx] About to call root.render');
+
 root.render(
-  <React.StrictMode>
+  //<React.StrictMode>
     <Provider store={store}>
       <BrowserRouter>
         <App />
       </BrowserRouter>
     </Provider>
-  </React.StrictMode>
+  //</React.StrictMode>
 );
 
 // If you want to start measuring performance in your app, pass a function

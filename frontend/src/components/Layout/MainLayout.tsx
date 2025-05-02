@@ -1,39 +1,51 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutlet } from 'react-router-dom';
 import { useAppDispatch } from '../../hooks/redux';
 import { fetchSessions } from '../../store/slices/chatSlice';
 import ChatList from '../ChatList';
 import './MainLayout.css';
 
-interface MainLayoutProps {
-  children: React.ReactNode;
-}
-
-const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
+const MainLayout: React.FC = () => {
+  const outlet = useOutlet();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const hasFetchedSessions = useRef(false);
 
+  console.log('[MainLayout] RENDER');
   useEffect(() => {
+    console.log('[MainLayout] MOUNT');
     if (hasFetchedSessions.current) return;
     hasFetchedSessions.current = true;
     dispatch(fetchSessions());
+    return () => {
+      console.log('[MainLayout] UNMOUNT');
+    };
   }, [dispatch]);
+
+  useEffect(() => {
+    console.log('[MainLayout] isSidebarOpen changed:', isSidebarOpen);
+  }, [isSidebarOpen]);
 
   const handleCreateSession = () => {
     const timestamp = new Date().toISOString().replace(/[-:.]/g, '');
     const random = Math.random().toString(36).substring(2, 8);
     const newSessionId = `chat-${timestamp}-${random}`;
+    console.log('[MainLayout] handleCreateSession called, newSessionId:', newSessionId);
     navigate(`/chat/${newSessionId}`);
   };
 
   const handleSelectSession = (sessionId: string) => {
+    console.log('[MainLayout] handleSelectSession called, sessionId:', sessionId);
     navigate(`/chat/${sessionId}`);
   };
 
   const toggleSidebar = () => {
-    setIsSidebarOpen(!isSidebarOpen);
+    setIsSidebarOpen(prev => {
+      const next = !prev;
+      console.log('[MainLayout] toggleSidebar, next:', next);
+      return next;
+    });
   };
 
   return (
@@ -46,7 +58,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         {isSidebarOpen ? '←' : '→'}
       </button>
       
-      <div className={`sidebar ${isSidebarOpen ? 'open' : 'closed'}`}>
+      <div className={`sidebar ${isSidebarOpen ? 'open' : 'closed'}`}> 
         <ChatList
           onCreateSession={handleCreateSession}
           onSelectSession={handleSelectSession}
@@ -54,7 +66,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       </div>
       
       <main className="content">
-        {children}
+        {outlet}
       </main>
     </div>
   );

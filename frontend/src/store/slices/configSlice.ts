@@ -42,7 +42,7 @@ const initialState: ConfigState = {
   idleThreshold: 300,
   status: 'idle',
   error: null,
-  isInitialized: false
+  isInitialized: {}, // sessionId -> boolean
 };
 
 export const fetchModels = createAsyncThunk<ModelsResponse, void>(
@@ -128,9 +128,15 @@ const configSlice = createSlice({
       if (embed_deep) state.embedDeep = embed_deep;
       if (idle_threshold) state.idleThreshold = idle_threshold;
     },
-    resetInitialization: (state) => {
+    resetInitialization: (state, action: PayloadAction<string | undefined>) => {
       console.log('[Config] Resetting initialization state');
-      state.isInitialized = false;
+      if (action && action.payload) {
+        // Reset for a specific session
+        delete state.isInitialized[action.payload];
+      } else {
+        // Reset all
+        state.isInitialized = {};
+      }
       // Abort any pending requests
       if (currentModelsRequest) {
         currentModelsRequest.abort();
@@ -174,7 +180,9 @@ const configSlice = createSlice({
         console.log('[Config] Config fetch succeeded:', action.payload);
         state.status = 'succeeded';
         state.error = null;
-        state.isInitialized = true;
+        if (action.meta && action.meta.arg) {
+          state.isInitialized[action.meta.arg] = true;
+        }
         
         // Only update specific fields from the config response
         if (action.payload.model_name) state.currentModel = action.payload.model_name;

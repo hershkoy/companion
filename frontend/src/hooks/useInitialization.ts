@@ -10,133 +10,149 @@ interface InitializationState {
   error: string | null;
 }
 
+let instanceCounter = 0;
+
 export function useInitialization(sessionId: string | undefined): InitializationState {
+  const instanceId = useRef(++instanceCounter).current;
   const dispatch = useDispatch<AppDispatch>();
-  const { isInitialized, status, error: configError } = useSelector((state: RootState) => state.config);
+  const { isInitialized, status, error: configError, modelList } = useSelector((state: RootState) => state.config);
+  const { messages } = useSelector((state: RootState) => state.chat);
   const [state, setState] = useState<InitializationState>({ isLoading: false, error: null });
   const isLoadingRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const initTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const hasFetched = useRef<{ [sessionId: string]: boolean }>({});
 
-  useEffect(() => {
-    let mounted = true;
+  let mounted = true;
+  // Define loadData before useEffect
+  async function loadData() {
+    if (!sessionId || !mounted) {
+      console.log('[Init] Skipping loadData - invalid state:', { sessionId, mounted });
+      return;
+    }
 
-    async function loadData() {
-      if (!sessionId || !mounted) {
-        console.log('[Init] Skipping loadData - invalid state:', { sessionId, mounted });
-        return;
+    if (isLoadingRef.current) {
+      console.log('[Init] Already loading, skipping');
+      return;
+    }
+
+    console.log('[Init] Starting initialization for session:', sessionId);
+
+    try {
+      isLoadingRef.current = true;
+      setState(prev => ({ ...prev, isLoading: true, error: null }));
+      console.log('[Init] Set loading state to true');
+
+      // Cancel any in-flight requests
+      if (abortControllerRef.current) {
+        console.log('[Init] Aborting previous requests');
+        abortControllerRef.current.abort();
       }
+      abortControllerRef.current = new AbortController();
 
-      if (isLoadingRef.current) {
-        console.log('[Init] Already loading, skipping');
-        return;
-      }
-
-      console.log('[Init] Starting initialization for session:', sessionId);
-
-      try {
-        isLoadingRef.current = true;
-        setState(prev => ({ ...prev, isLoading: true, error: null }));
-        console.log('[Init] Set loading state to true');
-
-        // Cancel any in-flight requests
-        if (abortControllerRef.current) {
-          console.log('[Init] Aborting previous requests');
-          abortControllerRef.current.abort();
-        }
-        abortControllerRef.current = new AbortController();
-
-        // Fetch models first
+      // Fetch models only if needed
+      if ((status === 'idle' || status === 'failed') && modelList.length === 0) {
         console.log('[Init] Fetching models...');
         const modelsResult = await dispatch(fetchModels()).unwrap();
         console.log('[Init] Models fetched:', modelsResult);
-        if (!mounted) {
-          console.log('[Init] Component unmounted during models fetch');
-          return;
-        }
+      } else {
+        console.log('[Init] Skipping models fetch, already loaded.');
+      }
 
-        // Create or ensure session exists
-        console.log('[Init] Ensuring session exists...');
-        try {
-          await apiClient.get(`/sessions/${sessionId}`);
-        } catch (error: any) {
-          if (error.response?.status === 404) {
-            console.log('[Init] Session not found, creating new session');
-            await apiClient.post('/sessions', {
-              title: 'New Chat',
-              model_name: modelsResult.current_model
-            });
-          } else {
-            throw error;
-          }
-        }
-
-        // Then fetch config
-        console.log('[Init] Fetching config...');
-        const configResult = await dispatch(fetchConfig(sessionId)).unwrap();
-        console.log('[Init] Config fetched:', configResult);
-        if (!mounted) {
-          console.log('[Init] Component unmounted during config fetch');
-          return;
-        }
-
-        // Finally fetch messages
-        console.log('[Init] Fetching messages...');
-        const messagesResult = await dispatch(fetchMessages(sessionId)).unwrap();
-        console.log('[Init] Messages fetched:', messagesResult);
-        
-        if (mounted) {
-          setState(prev => ({ ...prev, isLoading: false, error: null }));
-          console.log('[Init] Initialization completed successfully');
-        }
-      } catch (err: unknown) {
-        if (mounted) {
-          // If it's a canceled request, don't show an error
-          if (err instanceof Error && err.name === 'CanceledError') {
-            console.log('[Init] Request was canceled');
-            setState(prev => ({ ...prev, isLoading: false, error: null }));
-            return;
-          }
-
-          const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred';
-          console.error('[Init] Error during initialization:', {
-            error: err,
-            message: errorMessage,
-            sessionId
+      // Create or ensure session exists
+      console.log('[Init] Ensuring session exists...');
+      try {
+        await apiClient.get(`/sessions/${sessionId}`);
+      } catch (error: any) {
+        if (error.response?.status === 404) {
+          console.log('[Init] Session not found, creating new session');
+          await apiClient.post('/sessions', {
+            title: 'New Chat',
+            model_name: modelList[0]?.id
           });
-          setState(prev => ({ ...prev, isLoading: false, error: errorMessage }));
-
-          // Reset initialization state to allow retrying
-          dispatch(resetInitialization());
-        }
-      } finally {
-        if (mounted) {
-          isLoadingRef.current = false;
-          console.log('[Init] Reset loading state');
+        } else {
+          throw error;
         }
       }
-    }
 
-    // Clear any existing timeout
+      // Then fetch config
+      console.log('[Init] Fetching config...');
+      const configResult = await dispatch(fetchConfig(sessionId)).unwrap();
+      console.log('[Init] Config fetched:', configResult);
+      if (!mounted) {
+        console.log('[Init] Component unmounted during config fetch');
+        return;
+      }
+
+      // Finally fetch messages
+      console.log('[Init] Fetching messages...');
+      const messagesResult = await dispatch(fetchMessages(sessionId)).unwrap();
+      console.log('[Init] Messages fetched:', messagesResult);
+      console.log('[Init] Messages in Redux state:', messages);
+
+      if (mounted) {
+        setState(prev => ({ ...prev, isLoading: false, error: null }));
+        console.log('[Init] Initialization completed successfully');
+      }
+      // Mark as fetched only after successful completion
+      hasFetched.current[sessionId] = true;
+    } catch (err: unknown) {
+      if (mounted) {
+        // If it's a canceled request, don't show an error
+        if (err instanceof Error && err.name === 'CanceledError') {
+          console.log('[Init] Request was canceled');
+          setState(prev => ({ ...prev, isLoading: false, error: null }));
+          return;
+        }
+
+        const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred';
+        console.error('[Init] Error during initialization:', {
+          error: err,
+          message: errorMessage,
+          sessionId
+        });
+        setState(prev => ({ ...prev, isLoading: false, error: errorMessage }));
+
+        // Reset initialization state to allow retrying
+        dispatch(resetInitialization());
+      }
+    } finally {
+      if (mounted) {
+        isLoadingRef.current = false;
+        console.log('[Init] Reset loading state');
+      }
+    }
+  }
+
+  useEffect(() => {
+    console.log(`[useInitialization] MOUNT instance=${instanceId} sessionId=`, sessionId);
+    let mounted = true;
+
+    // Always clear any previous timeout
     if (initTimeoutRef.current) {
       clearTimeout(initTimeoutRef.current);
+      initTimeoutRef.current = null;
     }
 
-    // Only load data if not already initialized
-    if (!isInitialized && sessionId) {
-      // Add a small delay before starting initialization
+    if (!sessionId) return;
+    if (hasFetched.current[sessionId]) {
+      console.log('[useInitialization] Already fetched for', sessionId);
+      return;
+    }
+
+    // Only set the timeout if not already loading
+    if (!isLoadingRef.current) {
       initTimeoutRef.current = setTimeout(() => {
+        if (!mounted) return;
         console.log('[Init] Starting initialization process');
         loadData();
       }, 100);
-    } else {
-      console.log('[Init] Already initialized or no sessionId, skipping');
-      setState(prev => ({ ...prev, isLoading: false, error: null }));
     }
 
     // Cleanup function
     return () => {
       mounted = false;
+      console.log(`[useInitialization] UNMOUNT instance=${instanceId} sessionId=`, sessionId);
       if (abortControllerRef.current) {
         console.log('[Init] Cleanup: Aborting pending requests');
         abortControllerRef.current.abort();
@@ -148,7 +164,7 @@ export function useInitialization(sessionId: string | undefined): Initialization
       }
       isLoadingRef.current = false;
     };
-  }, [dispatch, sessionId, isInitialized]);
+  }, [dispatch, sessionId, isInitialized, status, modelList, messages]);
 
   // Update local error state when Redux error state changes
   useEffect(() => {

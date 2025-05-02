@@ -31,5 +31,7 @@ export const store = configureStore({
     }),
 });
 
+console.log('[Redux Store] Store created');
+
 export type AppDispatch = typeof store.dispatch;
 export type { RootState };

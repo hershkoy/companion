@@ -10,18 +10,13 @@ interface ChatWindowProps {
 }
 
 const ChatWindow: React.FC<ChatWindowProps> = ({ sessionId }) => {
+  console.log('[ChatWindow] RENDER', { sessionId });
   const dispatch = useAppDispatch();
   const { messages, status, lastAudioMessageId } = useAppSelector(state => state.chat);
+  console.log('[ChatWindow] Rendering messages:', messages);
   const [currentPlayingIndex, setCurrentPlayingIndex] = useState<{ messageId: string; segmentIndex: number } | null>(null);
   const playedMessagesRef = useRef<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  // Fetch messages when sessionId changes
-  useEffect(() => {
-    if (sessionId) {
-      dispatch(fetchMessages(sessionId));
-    }
-  }, [sessionId, dispatch]);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -46,6 +41,13 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ sessionId }) => {
       setCurrentPlayingIndex(null);
     }
   };
+
+  useEffect(() => {
+    console.log('[ChatWindow] MOUNT', sessionId);
+    return () => {
+      console.log('[ChatWindow] UNMOUNT', sessionId);
+    };
+  }, [sessionId]);
 
   return (
     <div className="chat-window">
