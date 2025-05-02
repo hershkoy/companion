@@ -16,11 +16,6 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ sessionId }) => {
   const playedMessagesRef = useRef<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Fetch messages when session changes
-  useEffect(() => {
-    dispatch(fetchMessages(sessionId));
-  }, [sessionId, dispatch]);
-
   // Auto-scroll to bottom when messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

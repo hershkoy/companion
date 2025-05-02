@@ -20,10 +20,6 @@ const ChatList: React.FC<ChatListProps> = ({ onCreateSession, onSelectSession })
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState<string>('');
 
-  useEffect(() => {
-    dispatch(fetchSessions());
-  }, [dispatch]);
-
   // Group sessions by date
   const groupedSessions = useMemo(() => {
     const groups: Record<string, typeof sessions> = {

@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAppDispatch } from '../../hooks/redux';
+import { fetchSessions } from '../../store/slices/chatSlice';
 import ChatList from '../ChatList';
 import './MainLayout.css';
 
@@ -9,7 +11,15 @@ interface MainLayoutProps {
 
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const hasFetchedSessions = useRef(false);
+
+  useEffect(() => {
+    if (hasFetchedSessions.current) return;
+    hasFetchedSessions.current = true;
+    dispatch(fetchSessions());
+  }, [dispatch]);
 
   const handleCreateSession = () => {
     const timestamp = new Date().toISOString().replace(/[-:.]/g, '');

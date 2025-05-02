@@ -8,6 +8,8 @@ function ModelSelector(): React.ReactElement {
   const dispatch = useAppDispatch();
   const { modelList, currentModel, status } = useAppSelector(state => state.config);
 
+  console.log('[ModelSelector] modelList:', modelList, 'currentModel:', currentModel, 'status:', status);
+
   function handleModelChange(e: React.ChangeEvent<HTMLSelectElement>): void {
     dispatch(updateConfig({ model_name: e.target.value }));
   }
@@ -47,6 +49,8 @@ function ModelSelector(): React.ReactElement {
   }
 
   const currentModelData = modelList.find(m => m.id === currentModel);
+  // If currentModel is not in modelList, fallback to first model
+  const selectValue = currentModelData ? currentModel : (modelList[0]?.id || '');
 
   return (
     <div className="model-selector">
@@ -54,7 +58,7 @@ function ModelSelector(): React.ReactElement {
       <div className="select-container">
         <select 
           id="model-select" 
-          value={currentModel} 
+          value={selectValue} 
           onChange={handleModelChange}
           className={modelList.length === 0 ? 'no-models' : ''}
         >
@@ -63,7 +67,7 @@ function ModelSelector(): React.ReactElement {
           ) : (
             modelList.map((model: ModelConfig) => (
               <option key={model.id} value={model.id} title={getModelDetails(model)}>
-                {formatModelLabel(model)}
+                {model.id} - {formatModelLabel(model)}
               </option>
             ))
           )}

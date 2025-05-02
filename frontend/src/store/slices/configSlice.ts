@@ -155,6 +155,7 @@ const configSlice = createSlice({
         if (!state.currentModel && action.payload.models.length > 0) {
           state.currentModel = action.payload.current_model || action.payload.models[0].id;
         }
+        console.log('[Config] modelList after update:', state.modelList, 'currentModel:', state.currentModel);
       })
       .addCase(fetchModels.rejected, (state, action) => {
         if (action.error.name === 'CanceledError') {
