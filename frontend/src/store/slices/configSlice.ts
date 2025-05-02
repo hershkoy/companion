@@ -7,6 +7,9 @@ import { apiClient } from '../../api/config';
 let currentModelsRequest: AbortController | null = null;
 let currentConfigRequest: AbortController | null = null;
 
+// Deduplication map for in-flight config requests
+const inflightConfigRequests: Record<string, Promise<any>> = {};
+
 interface ModelsResponse {
   models: Array<ModelConfig>;
   current_model: string;
@@ -81,33 +84,42 @@ export const fetchModels = createAsyncThunk<ModelsResponse, void>(
 export const fetchConfig = createAsyncThunk<UpdateConfigPayload, string>(
   'config/fetchConfig',
   async (sessionId, { signal }) => {
-    try {
-      // Cancel previous request if it exists
-      if (currentConfigRequest) {
-        console.log('[Config] Aborting previous config request');
-        currentConfigRequest.abort();
-      }
-
-      // Create new AbortController
-      currentConfigRequest = new AbortController();
-      console.log('[Config] Fetching config for session:', sessionId);
-
-      const response = await apiClient.get<UpdateConfigPayload>(`/sessions/${sessionId}/config`, {
-        signal: currentConfigRequest.signal
-      });
-
-      console.log('[Config] Config API response:', response.data);
-      return response.data;
-    } catch (error) {
-      if (error instanceof Error && error.name === 'CanceledError') {
-        console.log('[Config] Config request was canceled');
-        throw error;
-      }
-      console.error('[Config] Error fetching config:', error);
-      throw error;
-    } finally {
-      currentConfigRequest = null;
+    if (Object.prototype.hasOwnProperty.call(inflightConfigRequests, sessionId)) {
+      console.log('[Config] Deduplicated fetchConfig for session:', sessionId);
+      return inflightConfigRequests[sessionId];
     }
+    // Set the promise in the map immediately
+    inflightConfigRequests[sessionId] = (async () => {
+      try {
+        // Cancel previous request if it exists
+        if (currentConfigRequest) {
+          console.log('[Config] Aborting previous config request');
+          currentConfigRequest.abort();
+        }
+
+        // Create new AbortController
+        currentConfigRequest = new AbortController();
+        console.log('[Config] Fetching config for session:', sessionId);
+
+        const response = await apiClient.get<UpdateConfigPayload>(`/sessions/${sessionId}/config`, {
+          signal: currentConfigRequest.signal
+        });
+
+        console.log('[Config] Config API response:', response.data);
+        return response.data;
+      } catch (error) {
+        if (error instanceof Error && error.name === 'CanceledError') {
+          console.log('[Config] Config request was canceled');
+          throw error;
+        }
+        console.error('[Config] Error fetching config:', error);
+        throw error;
+      } finally {
+        currentConfigRequest = null;
+        delete inflightConfigRequests[sessionId];
+      }
+    })();
+    return inflightConfigRequests[sessionId];
   }
 );
 
@@ -129,7 +141,7 @@ const configSlice = createSlice({
       if (idle_threshold) state.idleThreshold = idle_threshold;
     },
     resetInitialization: (state, action: PayloadAction<string | undefined>) => {
-      console.log('[Config] Resetting initialization state');
+      console.log('[Config] Resetting initialization state', action);
       if (action && action.payload) {
         // Reset for a specific session
         delete state.isInitialized[action.payload];

@@ -61,6 +61,7 @@ const ChatList: React.FC<ChatListProps> = ({ onCreateSession, onSelectSession })
   };
 
   const handleSelectSession = (sessionId: string) => {
+    console.log('[ChatList] handleSelectSession called with', sessionId);
     if (onSelectSession) {
       onSelectSession(sessionId);
     } else {

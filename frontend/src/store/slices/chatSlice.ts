@@ -13,6 +13,9 @@ const initialState: ChatState = {
   lastAudioMessageId: null
 };
 
+// Deduplication map for in-flight messages requests
+const inflightMessagesRequests: Record<string, Promise<any>> = {};
+
 // Fetch all sessions
 export const fetchSessions = createAsyncThunk(
   'chat/fetchSessions',
@@ -30,16 +33,24 @@ export const fetchSessions = createAsyncThunk(
 export const fetchMessages = createAsyncThunk(
   'chat/fetchMessages',
   async (sessionId: string) => {
-    const response = await apiClient.get(`/sessions/${sessionId}/messages`);
-    console.log('[fetchMessages] API response:', response.data);
-    // Support both array and object response formats
-    if (Array.isArray(response.data)) {
-      return response.data;
-    } else if (response.data && Array.isArray(response.data.messages)) {
-      return response.data.messages;
-    } else {
-      return [];
+    if (Object.prototype.hasOwnProperty.call(inflightMessagesRequests, sessionId)) {
+      console.log('[Chat] Deduplicated fetchMessages for session:', sessionId);
+      return inflightMessagesRequests[sessionId];
     }
+    // Set the promise in the map immediately
+    inflightMessagesRequests[sessionId] = (async () => {
+      const response = await apiClient.get(`/sessions/${sessionId}/messages`);
+      console.log('[fetchMessages] API response:', response.data);
+      // Support both array and object response formats
+      if (Array.isArray(response.data)) {
+        return response.data;
+      } else if (response.data && Array.isArray(response.data.messages)) {
+        return response.data.messages;
+      } else {
+        return [];
+      }
+    })();
+    return inflightMessagesRequests[sessionId];
   }
 );
 

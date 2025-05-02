@@ -46,7 +46,7 @@ function ChatPage(props): React.ReactElement {
     return (
       <div className="error-container">
         <div className="error-message">
-          {error}
+          {typeof error === 'string' ? error : error?.message || error?.toString?.() || 'Unknown error'}
           <button 
             type="button" 
             onClick={() => {

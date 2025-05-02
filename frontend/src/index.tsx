@@ -6,8 +6,11 @@ import { store } from './store/store';
 import App from './App';
 import './styles/globals.css';
 import reportWebVitals from './reportWebVitals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 console.log('[index.tsx] Top-level script loaded');
+
+const queryClient = new QueryClient();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Failed to find the root element');
@@ -18,9 +21,11 @@ console.log('[index.tsx] About to call root.render');
 root.render(
   //<React.StrictMode>
     <Provider store={store}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </QueryClientProvider>
     </Provider>
   //</React.StrictMode>
 );
