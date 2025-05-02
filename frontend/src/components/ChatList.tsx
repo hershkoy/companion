@@ -1,37 +1,32 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useAppSelector, useAppDispatch } from '../hooks/redux';
+import {
+  fetchSessions,
+  createSession,
+  deleteSession,
+  updateSessionTitle,
+  setCurrentSession
+} from '../store/slices/chatSlice';
 import './ChatList.css';
 
-interface Session {
-  id: string;
-  title: string;
-  created_at: string;
-  latest_message?: string;
-  isActive?: boolean;
-}
-
 interface ChatListProps {
-  sessions: Session[];
-  currentSession: Session | null;
-  onSelectSession: (id: string) => void;
-  onCreateSession: () => void;
-  onDeleteSession: (id: string) => void;
-  onUpdateSessionTitle: (id: string, title: string) => Promise<void>;
+  onCreateSession?: () => void;
+  onSelectSession?: (sessionId: string) => void;
 }
 
-const ChatList: React.FC<ChatListProps> = ({
-  sessions: chats,
-  currentSession: currentChat,
-  onSelectSession: onSelectChat,
-  onCreateSession: onCreateChat,
-  onDeleteSession: onDeleteChat,
-  onUpdateSessionTitle: onUpdateChatTitle,
-}) => {
+const ChatList: React.FC<ChatListProps> = ({ onCreateSession, onSelectSession }) => {
+  const dispatch = useAppDispatch();
+  const { sessions, currentSessionId, status } = useAppSelector(state => state.chat);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState<string>('');
 
+  useEffect(() => {
+    dispatch(fetchSessions());
+  }, [dispatch]);
+
   // Group sessions by date
   const groupedSessions = useMemo(() => {
-    const groups: Record<string, Session[]> = {
+    const groups: Record<string, typeof sessions> = {
       Today: [],
       Yesterday: [],
       'Previous 7 Days': [],
@@ -44,43 +39,59 @@ const ChatList: React.FC<ChatListProps> = ({
     const weekAgo = new Date(now);
     weekAgo.setDate(weekAgo.getDate() - 7);
 
-    chats.forEach(chat => {
-      const chatDate = new Date(chat.created_at);
+    (sessions || []).forEach(session => {
+      const sessionDate = new Date(session.created_at);
 
-      if (chatDate.toDateString() === now.toDateString()) {
-        groups['Today'].push(chat);
-      } else if (chatDate.toDateString() === yesterday.toDateString()) {
-        groups['Yesterday'].push(chat);
-      } else if (chatDate > weekAgo) {
-        groups['Previous 7 Days'].push(chat);
+      if (sessionDate.toDateString() === now.toDateString()) {
+        groups['Today'].push(session);
+      } else if (sessionDate.toDateString() === yesterday.toDateString()) {
+        groups['Yesterday'].push(session);
+      } else if (sessionDate > weekAgo) {
+        groups['Previous 7 Days'].push(session);
       } else {
-        groups['Older'].push(chat);
+        groups['Older'].push(session);
       }
     });
 
     return groups;
-  }, [chats]);
+  }, [sessions]);
 
   const handleCreateSession = () => {
-    onCreateChat();
+    if (onCreateSession) {
+      onCreateSession();
+    } else {
+      dispatch(createSession('New Chat'));
+    }
   };
 
-  const startEditing = (chat: Session) => {
-    setEditingId(chat.id);
-    setEditTitle(chat.title);
+  const handleSelectSession = (sessionId: string) => {
+    if (onSelectSession) {
+      onSelectSession(sessionId);
+    } else {
+      dispatch(setCurrentSession(sessionId));
+    }
   };
 
-  const handleUpdateTitle = async (chatId: string) => {
+  const handleDeleteSession = (sessionId: string) => {
+    dispatch(deleteSession(sessionId));
+  };
+
+  const startEditing = (session: typeof sessions[0]) => {
+    setEditingId(session.id);
+    setEditTitle(session.title);
+  };
+
+  const handleUpdateTitle = async (sessionId: string) => {
     if (editTitle.trim()) {
-      await onUpdateChatTitle(chatId, editTitle.trim());
+      await dispatch(updateSessionTitle({ sessionId, title: editTitle.trim() }));
     }
     setEditingId(null);
     setEditTitle('');
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>, chatId: string) => {
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>, sessionId: string) => {
     if (e.key === 'Enter') {
-      handleUpdateTitle(chatId);
+      handleUpdateTitle(sessionId);
     } else if (e.key === 'Escape') {
       setEditingId(null);
     }
@@ -95,15 +106,39 @@ const ChatList: React.FC<ChatListProps> = ({
     });
   };
 
-  const truncateText = (text: string, maxLength = 30) => {
-    if (!text) return '';
-    return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
-  };
+  if (status === 'loading' && !(sessions && sessions.length)) {
+    return (
+      <div className="chat-list">
+        <div className="chat-list-header">
+          <button className="new-chat-button" onClick={handleCreateSession} disabled>
+            <svg
+              stroke="currentColor"
+              fill="none"
+              strokeWidth="2"
+              viewBox="0 0 24 24"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              height="1em"
+              width="1em"
+            >
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            New chat
+          </button>
+        </div>
+        <div className="sessions-list loading">
+          <div className="loading-placeholder" />
+          <div className="loading-placeholder" />
+          <div className="loading-placeholder" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="chat-list">
       <div className="chat-list-header">
-        <h2>Chat Sessions</h2>
         <button className="new-chat-button" onClick={handleCreateSession}>
           <svg
             stroke="currentColor"
@@ -127,20 +162,20 @@ const ChatList: React.FC<ChatListProps> = ({
             groupSessions.length > 0 && (
               <div key={dateGroup}>
                 <div className="date-separator">{dateGroup}</div>
-                {groupSessions.map(chat => (
+                {groupSessions.map(session => (
                   <div
-                    key={chat.id}
-                    className={`session-item ${chat.id === currentChat?.id || chat.isActive ? 'active' : ''}`}
-                    onClick={() => onSelectChat(chat.id)}
+                    key={session.id}
+                    className={`session-item ${session.id === currentSessionId ? 'active' : ''}`}
+                    onClick={() => handleSelectSession(session.id)}
                   >
                     <div className="session-content">
-                      {editingId === chat.id ? (
+                      {editingId === session.id ? (
                         <input
                           type="text"
                           value={editTitle}
                           onChange={e => setEditTitle(e.target.value)}
-                          onBlur={() => handleUpdateTitle(chat.id)}
-                          onKeyDown={e => handleKeyPress(e, chat.id)}
+                          onBlur={() => handleUpdateTitle(session.id)}
+                          onKeyDown={e => handleKeyPress(e, session.id)}
                           autoFocus
                           onClick={e => e.stopPropagation()}
                         />
@@ -160,10 +195,10 @@ const ChatList: React.FC<ChatListProps> = ({
                             >
                               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                             </svg>
-                            {chat.title || 'Untitled Chat'}
+                            {session.title || 'Untitled Chat'}
                           </span>
-                          {chat.latest_message && (
-                            <div className="session-preview">{chat.latest_message}</div>
+                          {session.latest_message && (
+                            <div className="session-preview">{session.latest_message}</div>
                           )}
                         </div>
                       )}
@@ -172,7 +207,7 @@ const ChatList: React.FC<ChatListProps> = ({
                           className="edit-button"
                           onClick={e => {
                             e.stopPropagation();
-                            startEditing(chat);
+                            startEditing(session);
                           }}
                         >
                           <svg
@@ -193,7 +228,7 @@ const ChatList: React.FC<ChatListProps> = ({
                           className="delete-button"
                           onClick={e => {
                             e.stopPropagation();
-                            onDeleteChat(chat.id);
+                            handleDeleteSession(session.id);
                           }}
                         >
                           <svg

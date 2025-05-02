@@ -163,6 +163,9 @@ cd frontend
 npm test
 ```
 
+MCP browser tools:
+npx @agentdeskai/browser-tools-server
+
 ### Background Indexing
 
 The system automatically starts document indexing when:

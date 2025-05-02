@@ -1,107 +1,88 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { ChatState } from '../../types/store';
-import { Message } from '../../types/chat';
+import { ChatState, Message, Session } from '../../types/chat';
 import { apiClient } from '../../api/config';
 import { AudioResponse } from '../../types/api';
 
 const initialState: ChatState = {
   messages: [],
+  sessions: [],
+  currentSessionId: null,
   status: 'idle',
   error: null,
-  currentSessionId: null,
   currentRequest: null,
-  lastAudioMessageId: null  // Track the last message with audio segments
+  lastAudioMessageId: null
 };
 
-// Define error handling type
-type ApiError = {
-  message: string;
-  status?: number;
-};
-
-// Define axios error response type
-interface ErrorResponse {
-  data?: {
-    message?: string;
-  };
-  status?: number;
-}
-
-export const fetchMessages = createAsyncThunk<
-  Message[],
-  string,
-  { rejectValue: ApiError; state: { chat: ChatState } }
->('chat/fetchMessages', async (sessionId: string, { rejectWithValue, signal, getState }) => {
-  try {
-    // Cancel previous request if it exists
-    const state = getState();
-    if (state.chat.currentRequest) {
-      state.chat.currentRequest.abort();
-    }
-
-    // Create new AbortController
-    const controller = new AbortController();
-    state.chat.currentRequest = controller;
-
-    const config = { signal: controller.signal };
-    const response = await apiClient.get<Message[]>(`/sessions/${sessionId}/messages`, config);
-
-    return response.data;
-  } catch (error) {
-    if (error instanceof Error && error.name === 'CanceledError') {
-      throw error;
-    }
-    const axiosError = error as { response?: ErrorResponse };
-    return rejectWithValue({
-      message: axiosError.response?.data?.message || 'Failed to fetch messages',
-      status: axiosError.response?.status
-    });
+// Fetch all sessions
+export const fetchSessions = createAsyncThunk(
+  'chat/fetchSessions',
+  async () => {
+    const response = await apiClient.get('/sessions');
+    return response.data.sessions;
   }
-});
+);
 
-interface SendMessagePayload {
-  sessionId: string;
-  content: string;
-  thinkingMode: string;
-}
+// Fetch messages for a session
+export const fetchMessages = createAsyncThunk(
+  'chat/fetchMessages',
+  async (sessionId: string) => {
+    const response = await apiClient.get(`/sessions/${sessionId}/messages`);
+    return response.data.messages;
+  }
+);
 
-export const sendMessage = createAsyncThunk<
-  Message,
-  SendMessagePayload,
-  { rejectValue: ApiError }
->('chat/sendMessage', async ({ sessionId, content, thinkingMode }, { rejectWithValue }) => {
-  try {
-    const response = await apiClient.post<Message>(`/sessions/${sessionId}/messages`, {
+// Create a new session
+export const createSession = createAsyncThunk(
+  'chat/createSession',
+  async (title: string) => {
+    const response = await apiClient.post('/sessions', { title });
+    return response.data.session;
+  }
+);
+
+// Delete a session
+export const deleteSession = createAsyncThunk(
+  'chat/deleteSession',
+  async (sessionId: string) => {
+    await apiClient.delete(`/sessions/${sessionId}`);
+    return sessionId;
+  }
+);
+
+// Update session title
+export const updateSessionTitle = createAsyncThunk(
+  'chat/updateSessionTitle',
+  async ({ sessionId, title }: { sessionId: string; title: string }) => {
+    const response = await apiClient.put(`/sessions/${sessionId}`, { title });
+    return response.data.session;
+  }
+);
+
+// Send a text message
+export const sendMessage = createAsyncThunk(
+  'chat/sendMessage',
+  async ({ sessionId, content }: { sessionId: string; content: string }) => {
+    const response = await apiClient.post(`/sessions/${sessionId}/messages`, {
       content,
-      thinking_mode: thinkingMode,
+      role: 'user'
     });
-    return response.data;
-  } catch (error) {
-    const axiosError = error as { response?: ErrorResponse };
-    return rejectWithValue({
-      message: axiosError.response?.data?.message || 'Failed to send message',
-      status: axiosError.response?.status
-    });
+    return response.data.message;
   }
-});
+);
 
-export const sendAudioMessage = createAsyncThunk<AudioResponse, FormData>(
+// Send an audio message
+export const sendAudioMessage = createAsyncThunk(
   'chat/sendAudioMessage',
-  async (formData: FormData, { rejectWithValue }) => {
-    try {
-      const response = await apiClient.post<AudioResponse>('/transcribe', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-      return response.data;
-    } catch (error) {
-      const axiosError = error as { response?: ErrorResponse };
-      return rejectWithValue({
-        message: axiosError.response?.data?.message || 'Failed to send audio message',
-        status: axiosError.response?.status
-      });
-    }
+  async ({ sessionId, audioBlob }: { sessionId: string; audioBlob: Blob }) => {
+    const formData = new FormData();
+    formData.append('audio', audioBlob);
+    
+    const response = await apiClient.post(`/sessions/${sessionId}/audio`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data.message;
   }
 );
 
@@ -109,86 +90,101 @@ const chatSlice = createSlice({
   name: 'chat',
   initialState,
   reducers: {
+    setCurrentSession: (state, action: PayloadAction<string>) => {
+      state.currentSessionId = action.payload;
+    },
     clearMessages: (state) => {
       state.messages = [];
       state.status = 'idle';
       state.error = null;
-      state.lastAudioMessageId = null;
+    },
+    abortCurrentRequest: (state) => {
       if (state.currentRequest) {
         state.currentRequest.abort();
         state.currentRequest = null;
       }
-    },
-    setCurrentSession: (state, action: PayloadAction<string>) => {
-      state.currentSessionId = action.payload;
-    },
+    }
   },
   extraReducers: (builder) => {
+    // Fetch sessions
     builder
+      .addCase(fetchSessions.pending, (state) => {
+        state.status = 'loading';
+      })
+      .addCase(fetchSessions.fulfilled, (state, action) => {
+        state.status = 'succeeded';
+        state.sessions = action.payload;
+      })
+      .addCase(fetchSessions.rejected, (state, action) => {
+        state.status = 'failed';
+        state.error = action.error.message || 'Failed to fetch sessions';
+      })
+
+    // Fetch messages
       .addCase(fetchMessages.pending, (state) => {
         state.status = 'loading';
-        state.error = null;
       })
       .addCase(fetchMessages.fulfilled, (state, action) => {
         state.status = 'succeeded';
         state.messages = action.payload;
-        state.error = null;
-        state.currentRequest = null;
       })
       .addCase(fetchMessages.rejected, (state, action) => {
-        if (action.error.name === 'CanceledError') {
-          return;
-        }
         state.status = 'failed';
-        state.error = action.payload?.message || action.error.message || 'Failed to fetch messages';
-        state.currentRequest = null;
+        state.error = action.error.message || 'Failed to fetch messages';
       })
+
+    // Create session
+      .addCase(createSession.fulfilled, (state, action) => {
+        state.sessions.unshift(action.payload);
+        state.currentSessionId = action.payload.id;
+      })
+
+    // Delete session
+      .addCase(deleteSession.fulfilled, (state, action) => {
+        state.sessions = state.sessions.filter(session => session.id !== action.payload);
+        if (state.currentSessionId === action.payload) {
+          state.currentSessionId = null;
+          state.messages = [];
+        }
+      })
+
+    // Update session title
+      .addCase(updateSessionTitle.fulfilled, (state, action) => {
+        const index = state.sessions.findIndex(session => session.id === action.payload.id);
+        if (index !== -1) {
+          state.sessions[index] = action.payload;
+        }
+      })
+
+    // Send message cases
+    builder
       .addCase(sendMessage.pending, (state) => {
         state.status = 'loading';
-        state.error = null;
       })
       .addCase(sendMessage.fulfilled, (state, action) => {
         state.status = 'succeeded';
         state.messages.push(action.payload);
-        state.error = null;
       })
       .addCase(sendMessage.rejected, (state, action) => {
         state.status = 'failed';
-        state.error = action.payload?.message || action.error.message || 'Failed to send message';
+        state.error = action.error.message || 'Failed to send message';
       })
+
+    // Send audio message cases
       .addCase(sendAudioMessage.pending, (state) => {
         state.status = 'loading';
-        state.error = null;
       })
       .addCase(sendAudioMessage.fulfilled, (state, action) => {
-        state.status = 'idle';
-        if (action.payload.transcription) {
-          state.messages.push({
-            id: Date.now().toString(),
-            role: 'user',
-            content: action.payload.transcription,
-            timestamp: new Date().toISOString(),
-          });
-        }
-        if (action.payload.response) {
-          const messageId = (Date.now() + 1).toString();
-          state.messages.push({
-            id: messageId,
-            role: 'assistant',
-            content: action.payload.response.agentMessage,
-            timestamp: new Date().toISOString(),
-            audioSegments: action.payload.response.segments,
-          });
-          // Set this as the latest audio message to trigger playback
-          state.lastAudioMessageId = messageId;
-        }
+        state.status = 'succeeded';
+        state.messages.push(action.payload);
+        state.lastAudioMessageId = action.payload.id;
       })
       .addCase(sendAudioMessage.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.error.message || 'Failed to send audio message';
       });
-  },
+  }
 });
 
-export const { clearMessages, setCurrentSession } = chatSlice.actions;
+export const { setCurrentSession, clearMessages, abortCurrentRequest } = chatSlice.actions;
 export default chatSlice.reducer;

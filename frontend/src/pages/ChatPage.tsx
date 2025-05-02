@@ -5,46 +5,36 @@ import ChatWindow from '../components/Chat/ChatWindow';
 import ModelSelector from '../components/Chat/ModelSelector';
 import IndexingIndicator from '../components/Chat/IndexingIndicator';
 import { resetInitialization } from '../store/slices/configSlice';
+import { setCurrentSession } from '../store/slices/chatSlice';
 import useGpuStatus from '../hooks/useGpuStatus';
 import { useInitialization } from '../hooks/useInitialization';
+import LoadingFallback from '../components/Common/LoadingFallback';
 import './ChatPage.css';
 
-type ChatPageParams = {
-  sessionId?: string;
-};
-
 function ChatPage(): React.ReactElement {
-  const { sessionId } = useParams<'sessionId'>();
+  const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { isLoading, error } = useInitialization(sessionId);
 
-  // Redirect to home if no sessionId
   useEffect(() => {
     if (!sessionId) {
       navigate('/', { replace: true });
+      return;
     }
-  }, [sessionId, navigate]);
+
+    dispatch(setCurrentSession(sessionId));
+  }, [sessionId, navigate, dispatch]);
 
   // Start GPU status polling
   useGpuStatus();
 
   if (!sessionId) {
-    return (
-      <div className="loading-container">
-        <div className="loading-spinner" />
-        <div>Initializing session...</div>
-      </div>
-    );
+    return <LoadingFallback />;
   }
 
   if (isLoading) {
-    return (
-      <div className="loading-container">
-        <div className="loading-spinner" />
-        <div>Loading chat data...</div>
-      </div>
-    );
+    return <LoadingFallback />;
   }
 
   if (error) {

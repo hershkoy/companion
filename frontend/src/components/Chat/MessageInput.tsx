@@ -22,7 +22,6 @@ const MessageInput: React.FC<MessageInputProps> = ({ sessionId }) => {
         sendMessage({
           sessionId,
           content: content.trim(),
-          thinkingMode,
         })
       ).unwrap();
       setContent('');

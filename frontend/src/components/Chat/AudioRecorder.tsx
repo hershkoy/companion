@@ -36,10 +36,11 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
     };
   }, [isRecording]);
 
-  async function sendAudioWithRetry(formData: FormData): Promise<void> {
+  async function sendAudioWithRetry(audioBlob: Blob): Promise<void> {
     try {
       setError(null);
-      const result = await dispatch(sendAudioMessage(formData)).unwrap();
+      if (!audioBlob) throw new Error('No audio recorded');
+      const result = await dispatch(sendAudioMessage({ sessionId, audioBlob })).unwrap();
       if (!result.success) {
         throw new Error(result.error || 'Failed to process audio');
       }
@@ -51,7 +52,7 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
       if (retryCountRef.current < MAX_RETRIES) {
         retryCountRef.current++;
         await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
-        await sendAudioWithRetry(formData);
+        await sendAudioWithRetry(audioBlob);
       } else {
         setError(apiError.message || 'Failed to send audio after multiple attempts');
         retryCountRef.current = 0;
@@ -89,12 +90,7 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
           if (audioBlob.size === 0) {
             throw new Error('No audio data recorded');
           }
-          
-          const formData = new FormData();
-          formData.append('audio', audioBlob, 'recording.webm');
-          formData.append('sessionId', sessionId);
-
-          await sendAudioWithRetry(formData);
+          await sendAudioWithRetry(audioBlob);
         } finally {
           // Clean up
           stream.getTracks().forEach(track => track.stop());

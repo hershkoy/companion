@@ -1,8 +1,9 @@
 import { ThunkAction, Action, ThunkDispatch } from '@reduxjs/toolkit';
-import { Message, ModelConfig, ThinkingMode } from './chat';
+import { Message, ModelConfig, ThinkingMode, Session } from './chat';
 
 export interface ChatState {
   messages: Message[];
+  sessions: Array<Session>;
   status: 'idle' | 'loading' | 'succeeded' | 'failed';
   error: string | null;
   currentSessionId: string | null;

@@ -1,12 +1,33 @@
+export interface AudioSegment {
+  audio: string;
+  text: string;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
   timestamp: string;
-  audioSegments?: Array<{
-    text: string;
-    audio: string;
-  }>;
+  audioSegments?: AudioSegment[];
+}
+
+export interface Session {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  latest_message?: string;
+  isActive?: boolean;
+}
+
+export interface ChatState {
+  messages: Array<Message>;
+  sessions: Array<Session>;
+  currentSessionId: string | null;
+  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  error: string | null;
+  currentRequest: AbortController | null;
+  lastAudioMessageId: string | null;
 }
 
 export interface ChatSession {
@@ -16,14 +37,6 @@ export interface ChatSession {
   latest_message?: string;
   isActive?: boolean;
   messages: Message[];
-}
-
-export interface ChatState {
-  messages: Message[];
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
-  error: string | null;
-  currentSessionId: string | null;
-  currentRequest: AbortController | null;
 }
 
 export interface ModelConfig {
