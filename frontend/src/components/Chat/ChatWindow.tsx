@@ -80,35 +80,6 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ sessionId }) => {
             )}
             <div className="message-content">
               <div className="message-text">{message.content}</div>
-              {message.role === 'assistant' && message.audioSegments && (
-                <div className="audio-segments">
-                  <div className="assistant-full-message">{message.content}</div>
-                  {message.audioSegments.map((segment, index) => {
-                    const shouldPlay =
-                      currentPlayingIndex?.messageId === message.id &&
-                      currentPlayingIndex?.segmentIndex === index;
-                    console.log('[ChatWindow] Rendering <audio>', {
-                      messageId: message.id,
-                      segmentIndex: index,
-                      shouldPlay,
-                      src: segment.audio.slice(0, 32) + '...'
-                    });
-                    return (
-                      <audio
-                        key={index}
-                        src={`data:audio/wav;base64,${segment.audio}`}
-                        autoPlay={shouldPlay}
-                        onEnded={() => handleAudioComplete(
-                          message.id,
-                          index,
-                          message.audioSegments?.length || 0
-                        )}
-                        style={{ display: 'none' }}
-                      />
-                    );
-                  })}
-                </div>
-              )}
             </div>
           </div>
         ))}

@@ -393,11 +393,12 @@ def create_app(config_class=Config):
         try:
             # Get chat ID from form data
             chat_id = request.form.get('sessionId')
+            logger.info(f"[transcribe_audio] Chat ID: {chat_id}")
             if not chat_id:
                 return jsonify({"success": False, "error": "Chat ID is required"}), 400
 
             # If chat_id is 'new' or not found, create a new session
-            if chat_id == 'new' or not conversation_store._conversations.get(chat_id):
+            if chat_id == 'new' or not conversation_store.session_exists(chat_id):
                 title = "New Chat"
                 chat_id = f"chat-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{os.urandom(3).hex()}"
                 conversation_store.create_chat(chat_id, title)

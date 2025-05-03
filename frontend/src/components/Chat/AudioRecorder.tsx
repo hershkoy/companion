@@ -95,7 +95,15 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
           if (audioBlob.size === 0) {
             throw new Error('No audio data recorded');
           }
-          const sid = localSessionId || 'new';
+          let sid: string;
+          if (localSessionId) {
+            sid = localSessionId;
+          } else if (sessionId) {
+            sid = sessionId;
+          } else {
+            sid = 'new';
+          }
+          console.debug('[AudioRecorder] Sending audio with sessionId:', sid);
           await sendAudioWithRetry(audioBlob, sid);
         } finally {
           // Clean up

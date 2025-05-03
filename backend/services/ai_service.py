@@ -14,7 +14,7 @@ class AIService:
 
     def get_response(self, prompt: str, chat_id: str, max_tokens: Optional[int] = None) -> str:
         """Get AI response using configured service"""
-        logger.info(f"[AIService] Getting response for chat {chat_id} with service {self.service}")
+        logger.info(f"[AIService] Getting response for chat {chat_id} with service {self.service} (max_tokens={max_tokens})")
         if self.service == 'n8n':
             return self._get_n8n_response(prompt, chat_id)
         elif self.service == 'ollama':
@@ -36,6 +36,9 @@ class AIService:
 
         # Get conversation history within token limit
         history = self.conversation_store.get_history(chat_id, max_tokens)
+        logger.debug(f"[_get_ollama_response] max_tokens: {max_tokens}")
+        logger.debug(f"[_get_ollama_response] history count: {len(history) if history else 0}")
+        logger.debug(f"[_get_ollama_response] history: {history}")
         history_text = ""
         if history:
             for msg in history:

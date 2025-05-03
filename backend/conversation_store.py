@@ -72,5 +72,13 @@ class ConversationStore:
             del self._conversations[chat_id]
         logger.info(f"Cleared conversation history for chat {chat_id}")
 
+    def session_exists(self, chat_id: str) -> bool:
+        """Check if a session exists in memory or database."""
+        if chat_id in self._conversations:
+            return True
+        # Check database
+        sessions = db.get_sessions()
+        return any(s.get('id') == chat_id or s.get('session_id') == chat_id for s in sessions)
+
 # Global instance
 conversation_store = ConversationStore() 
