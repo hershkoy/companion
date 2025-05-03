@@ -113,7 +113,7 @@ const chatSlice = createSlice({
   name: 'chat',
   initialState,
   reducers: {
-    setCurrentSession: (state, action: PayloadAction<string>) => {
+    setCurrentSession: (state, action: PayloadAction<string | null>) => {
       state.currentSessionId = action.payload;
     },
     clearMessages: (state) => {
@@ -126,6 +126,9 @@ const chatSlice = createSlice({
         state.currentRequest.abort();
         state.currentRequest = null;
       }
+    },
+    setMessages: (state, action: PayloadAction<Array<Message>>) => {
+      state.messages = action.payload;
     }
   },
   extraReducers: (builder) => {
@@ -211,5 +214,5 @@ const chatSlice = createSlice({
   }
 });
 
-export const { setCurrentSession, clearMessages, abortCurrentRequest } = chatSlice.actions;
+export const { setCurrentSession, clearMessages, abortCurrentRequest, setMessages } = chatSlice.actions;
 export default chatSlice.reducer;

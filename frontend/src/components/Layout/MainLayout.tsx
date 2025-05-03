@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useOutlet } from 'react-router-dom';
 import { useAppDispatch } from '../../hooks/redux';
-import { fetchSessions } from '../../store/slices/chatSlice';
+import { fetchSessions, clearMessages, setCurrentSession } from '../../store/slices/chatSlice';
 import ChatList from '../ChatList';
 import './MainLayout.css';
 
@@ -28,11 +28,11 @@ const MainLayout: React.FC = () => {
   }, [isSidebarOpen]);
 
   const handleCreateSession = () => {
-    const timestamp = new Date().toISOString().replace(/[-:.]/g, '');
-    const random = Math.random().toString(36).substring(2, 8);
-    const newSessionId = `chat-${timestamp}-${random}`;
-    console.log('[MainLayout] handleCreateSession called, newSessionId:', newSessionId);
-    navigate(`/chat/${newSessionId}`);
+    // Clear messages and reset current session
+    dispatch(clearMessages());
+    dispatch(setCurrentSession(null));
+    // Navigate to root
+    navigate('/');
   };
 
   const handleSelectSession = (sessionId: string) => {
