@@ -1,4 +1,5 @@
-import logging
+from backend.logger import get_logger
+logger = get_logger(__name__)
 import subprocess
 import torch
 import numpy as np
@@ -8,8 +9,6 @@ import tempfile
 import os
 from typing import List, Optional, Dict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-
-logger = logging.getLogger(__name__)
 
 class AudioService:
     def __init__(self, whisper_model, kokoro_pipeline):

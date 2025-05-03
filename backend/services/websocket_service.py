@@ -1,10 +1,10 @@
 import json
-import logging
 from flask_sock import Sock
 from typing import Optional, Set
 from simple_websocket import Server as WebSocket
+from backend.logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 class WebSocketService:
     def __init__(self, app):

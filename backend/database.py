@@ -1,10 +1,9 @@
 import sqlite3
 from datetime import datetime
-import logging
+from backend.logger import get_logger
 from typing import List, Dict, Optional
 
-logger = logging.getLogger('kokoro')
-
+logger = get_logger(__name__)
 class Database:
     def __init__(self, db_path='database.db'):
         self.db_path = db_path

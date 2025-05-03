@@ -1,11 +1,10 @@
 from typing import Dict, List, Optional
-import logging
+from backend.logger import get_logger
 from datetime import datetime
 import os
 from backend.database import db
 
-logger = logging.getLogger('kokoro')
-
+logger = get_logger(__name__)
 class ConversationStore:
     def __init__(self):
         # In-memory cache of conversations

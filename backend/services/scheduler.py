@@ -1,4 +1,3 @@
-import logging
 import time
 from datetime import datetime
 from threading import Thread, Event, Lock
@@ -6,8 +5,9 @@ from typing import Optional, Dict, Any
 from .gpu_monitor import GPUMonitor
 from .model_manager import ModelManager
 from ..models.session_config import SessionConfig
+from backend.logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 class Scheduler:
     def __init__(self,

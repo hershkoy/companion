@@ -1,4 +1,3 @@
-import logging
 import time
 from typing import Optional, Dict
 try:
@@ -6,11 +5,12 @@ try:
     NVIDIA_AVAILABLE = True
 except ImportError:
     NVIDIA_AVAILABLE = False
-    logger = logging.getLogger(__name__)
+    logger = get_logger(__name__)
     logger.warning("pynvml not available. GPU monitoring will be limited.")
 from threading import Thread, Lock
+from backend.logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 class GPUMonitor:
     def __init__(self, websocket_service=None, poll_interval: float = 1.0):

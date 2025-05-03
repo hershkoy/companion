@@ -2,9 +2,9 @@ from flask import Blueprint, jsonify, request
 from backend.models.session_config import SessionConfig
 import os
 import requests
-import logging
+from backend.logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 bp = Blueprint('config', __name__, url_prefix='/api')
 

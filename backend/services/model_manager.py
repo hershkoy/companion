@@ -1,9 +1,8 @@
-import logging
+from backend.logger import get_logger
+logger = get_logger(__name__)
 from typing import Optional, Dict, Any
 from langchain.llms import Ollama
 from sentence_transformers import SentenceTransformer
-
-logger = logging.getLogger(__name__)
 
 class ModelManager:
     def __init__(self):

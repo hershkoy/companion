@@ -1,10 +1,11 @@
 import os
 import re
-import logging
 import requests
+import logging
 from typing import Optional
+from backend.logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 class AIService:
     def __init__(self, conversation_store):

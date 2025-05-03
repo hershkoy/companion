@@ -1,4 +1,5 @@
-import logging
+from backend.logger import get_logger
+logger = get_logger(__name__)
 from datetime import datetime
 from typing import List, Dict, Any, Optional
 import uuid
@@ -6,8 +7,6 @@ from ..models.document import Document
 from ..models.chunk import DocumentChunk
 from ..services.model_manager import ModelManager
 from ..services.chroma_client import ChromaClient
-
-logger = logging.getLogger(__name__)
 
 class IndexingTask:
     def __init__(self,

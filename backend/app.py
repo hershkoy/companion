@@ -26,6 +26,7 @@ from backend.services.audio_service import AudioService
 from backend.services.ai_service import AIService
 from backend.services.gpu_monitor import GPUMonitor
 from backend.db.init_db import create_tables
+from backend.logger import get_logger
 
 # Import route blueprints
 from backend.routes.config import bp as config_bp
@@ -33,37 +34,7 @@ from backend.routes.messages import bp as messages_bp
 from backend.routes.sessions import bp as sessions_bp
 from backend.routes.embeddings import bp as embeddings_bp
 
-# Configure logging
-def setup_logger():
-    logger = logging.getLogger('kokoro')
-    logger.setLevel(logging.INFO)
-    
-    # Create console handler with a higher log level
-    console_handler = logging.StreamHandler(sys.stdout)
-    console_handler.setLevel(logging.INFO)
-    
-    # Create file handler which logs even debug messages
-    file_handler = logging.FileHandler('kokoro.log', encoding='utf-8')
-    file_handler.setLevel(logging.DEBUG)
-    
-    # Create formatters and add it to the handlers
-    console_format = logging.Formatter('\n%(asctime)s [%(levelname)s] %(message)s')
-    file_format = logging.Formatter('%(asctime)s [%(levelname)s] [%(name)s.%(funcName)s:%(lineno)d] %(message)s')
-    
-    console_handler.setFormatter(console_format)
-    file_handler.setFormatter(file_format)
-    
-    # Add the handlers to the logger
-    logger.addHandler(console_handler)
-    logger.addHandler(file_handler)
-    
-    # Set stdout encoding to utf-8
-    if sys.stdout.encoding != 'utf-8':
-        sys.stdout.reconfigure(encoding='utf-8')
-    
-    return logger
-
-logger = setup_logger()
+logger = get_logger(__name__)
 
 # Load environment variables
 env_path = find_dotenv()

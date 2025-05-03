@@ -1,8 +1,9 @@
 import sqlite3
 import logging
 import os
+from backend.logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 def create_tables(db_path: str = None):
     """Create all required tables in the SQLite database."""
@@ -92,7 +93,5 @@ def create_tables(db_path: str = None):
             conn.close()
 
 if __name__ == "__main__":
-    # Set up logging
-    logging.basicConfig(level=logging.INFO)
     # Create tables
     create_tables() 

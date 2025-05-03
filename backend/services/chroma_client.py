@@ -1,10 +1,9 @@
-import logging
+from backend.logger import get_logger
+logger = get_logger(__name__)
 from typing import List, Dict, Any, Optional
 import chromadb
 from chromadb.config import Settings
 import numpy as np
-
-logger = logging.getLogger(__name__)
 
 class ChromaClient:
     def __init__(self, persist_directory: str = "./chroma_db"):

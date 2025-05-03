@@ -1,10 +1,9 @@
-import logging
+from backend.logger import get_logger
+logger = get_logger(__name__)
 from typing import List, Dict, Any, Optional
 from .model_manager import ModelManager
 from .chroma_client import ChromaClient
 from ..models.session_config import SessionConfig
-
-logger = logging.getLogger(__name__)
 
 class RAGService:
     def __init__(self, model_manager: ModelManager, chroma_client: ChromaClient):
