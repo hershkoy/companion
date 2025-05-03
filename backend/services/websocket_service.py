@@ -75,7 +75,7 @@ class WebSocketService:
     def broadcast_gpu_status(self, is_indexing: bool, gpu_utilization: float) -> None:
         """Broadcast GPU status update to all connected clients"""
         if not self.ws_connections:
-            logger.debug("No WebSocket connections available for GPU status broadcast")
+            #logger.debug("No WebSocket connections available for GPU status broadcast")
             return
             
         message = json.dumps({

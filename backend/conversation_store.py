@@ -36,29 +36,26 @@ class ConversationStore:
 
     def get_history(self, chat_id: str, max_tokens: Optional[int] = None) -> List[dict]:
         """Get conversation history for a chat, optionally limited by token count"""
-        # Check cache first
-        if chat_id not in self._conversations:
-            self._conversations[chat_id] = db.get_messages(chat_id)
-            
+        # Always fetch from DB to ensure up-to-date messages
+        self._conversations[chat_id] = db.get_messages(chat_id)
         messages = self._conversations[chat_id]
-        
+        logger.debug(f"[_get_history] messages: {len(messages)}")
         if max_tokens is None:
             return messages
-            
         # If max_tokens specified, get most recent messages that fit
         total_tokens = 0
         result = []
-        
         # Start from most recent messages
         for message in reversed(messages):
             # Rough token estimation (4 chars per token)
             tokens = len(message['text']) // 4
+            logger.debug(f"[_get_history] tokens: {tokens}, total_tokens: {total_tokens}, max_tokens: {max_tokens}")
             if total_tokens + tokens > max_tokens:
+                logger.debug(f"[_get_history] breaking")
                 break
-                
             result.insert(0, message)  # Insert at start to maintain order
             total_tokens += tokens
-            
+            logger.debug(f"[_get_history] total_tokens: {total_tokens}")
         return result
 
     def get_all_chats(self) -> List[dict]:

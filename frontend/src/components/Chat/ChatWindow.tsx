@@ -55,6 +55,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ sessionId }) => {
 
   return (
     <div className="chat-window">
+      <div className="chat-header">Chat</div>
       <div className="messages">
         {(messages || []).map(message => (
           <div 

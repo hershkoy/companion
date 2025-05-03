@@ -39,17 +39,19 @@ class AIService:
         logger.debug(f"[_get_ollama_response] max_tokens: {max_tokens}")
         logger.debug(f"[_get_ollama_response] history count: {len(history) if history else 0}")
         logger.debug(f"[_get_ollama_response] history: {history}")
-        history_text = ""
+        current_prompt = ""
         if history:
             for msg in history:
                 role = "User" if msg['type'] == 'user' else "Assistant"
-                history_text += f"{role}: {msg['text']}\n"
+                current_prompt += f"{role}: {msg['text']}\n"
 
         logger.info(f"[Ollama] Using history with {len(history) if history else 0} messages")
-        logger.debug(f"[Ollama] History text:\n{history_text}")
-        logger.info(f"[Ollama] Current prompt: {prompt}")
+        logger.info(f"[Ollama] current_prompt:\n{current_prompt}")
 
-        full_prompt = f"{system_prompt}\n\n{history_text}User: {prompt}\nAssistant:"
+        #prompt is already added to the history at this point, so we don't need to add it again 
+        logger.info(f"[Ollama] Current prompt: {current_prompt}\nAssistant:")
+
+        full_prompt = f"{system_prompt}\n\n{current_prompt}User: {prompt}\nAssistant:"
 
         data = {
             "model": os.getenv('OLLAMA_MODEL', 'deepseek-r1'),

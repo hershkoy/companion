@@ -62,14 +62,14 @@ def create_app(config_class=Config):
     @app.before_request
     def log_request():
         logger.info(f"Incoming {request.method} request to {request.path}")
-        logger.debug(f"Request headers: {dict(request.headers)}")
+        #logger.debug(f"Request headers: {dict(request.headers)}")
         if request.is_json:
             logger.debug(f"Request JSON: {request.get_json()}")
     
     @app.after_request
     def log_response(response):
         logger.info(f"Response status: {response.status}")
-        logger.debug(f"Response headers: {dict(response.headers)}")
+        #logger.debug(f"Response headers: {dict(response.headers)}")
         return response
     
     # Initialize extensions
