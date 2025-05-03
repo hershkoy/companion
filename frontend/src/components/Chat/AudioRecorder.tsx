@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAppDispatch } from '../../hooks/redux';
-import { sendAudioMessage } from '../../store/slices/chatSlice';
+import { sendAudioMessage, createSession, setCurrentSession, fetchSessions } from '../../store/slices/chatSlice';
 import './AudioRecorder.css';
 
 const MIME_TYPE = 'audio/webm;codecs=opus';
@@ -8,7 +8,7 @@ const MAX_RETRIES = 3;
 const RETRY_DELAY = 1000;
 
 interface AudioRecorderProps {
-  sessionId: string;
+  sessionId?: string;
 }
 
 interface ApiError {
@@ -21,9 +21,17 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [creatingSession, setCreatingSession] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Array<Blob>>([]);
   const retryCountRef = useRef(0);
+  const [pendingAudio, setPendingAudio] = useState<Blob | null>(null);
+  const [localSessionId, setLocalSessionId] = useState<string | undefined>(sessionId);
+
+  // Keep localSessionId in sync with prop
+  useEffect(() => {
+    setLocalSessionId(sessionId);
+  }, [sessionId]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -36,11 +44,11 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
     };
   }, [isRecording]);
 
-  async function sendAudioWithRetry(audioBlob: Blob): Promise<void> {
+  async function sendAudioWithRetry(audioBlob: Blob, sid: string): Promise<void> {
     try {
       setError(null);
       if (!audioBlob) throw new Error('No audio recorded');
-      const result = await dispatch(sendAudioMessage({ sessionId, audioBlob })).unwrap();
+      const result = await dispatch(sendAudioMessage({ sessionId: sid, audioBlob })).unwrap();
       if (!result.success) {
         throw new Error(result.error || 'Failed to process audio');
       }
@@ -48,11 +56,10 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
     } catch (err) {
       const apiError = err as ApiError;
       console.error('Failed to send audio:', apiError);
-      
       if (retryCountRef.current < MAX_RETRIES) {
         retryCountRef.current++;
         await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
-        await sendAudioWithRetry(audioBlob);
+        await sendAudioWithRetry(audioBlob, sid);
       } else {
         setError(apiError.message || 'Failed to send audio after multiple attempts');
         retryCountRef.current = 0;
@@ -70,34 +77,44 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
           sampleSize: 16,
         }
       });
-      
       const mediaRecorder = new MediaRecorder(stream, {
         mimeType: MIME_TYPE
       });
-      
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
-
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) {
           chunksRef.current.push(e.data);
         }
       };
-
       mediaRecorder.onstop = async () => {
         try {
           const audioBlob = new Blob(chunksRef.current, { type: MIME_TYPE });
           if (audioBlob.size === 0) {
             throw new Error('No audio data recorded');
           }
-          await sendAudioWithRetry(audioBlob);
+          if (!localSessionId) {
+            // Create a new session first
+            setCreatingSession(true);
+            try {
+              const session = await dispatch(createSession('New Chat')).unwrap();
+              const sid = session.id || session.session_id;
+              setLocalSessionId(sid);
+              dispatch(setCurrentSession(sid));
+              dispatch(fetchSessions());
+              await sendAudioWithRetry(audioBlob, sid);
+            } finally {
+              setCreatingSession(false);
+            }
+          } else {
+            await sendAudioWithRetry(audioBlob, localSessionId);
+          }
         } finally {
           // Clean up
           stream.getTracks().forEach(track => track.stop());
           chunksRef.current = [];
         }
       };
-
       mediaRecorder.start();
       setIsRecording(true);
       setIsPaused(false);
@@ -145,6 +162,7 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
           className="record-button"
           onClick={startRecording}
           title="Start Recording"
+          disabled={creatingSession}
         >
           🎤 Record
         </button>

@@ -68,7 +68,7 @@ function ChatPage(props): React.ReactElement {
         <ThinkingModeSelector />
         <IndexingIndicator />
       </div>
-      {sessionId ? <ChatWindow sessionId={sessionId} /> : null}
+      <ChatWindow sessionId={sessionId} />
     </div>
   );
 }

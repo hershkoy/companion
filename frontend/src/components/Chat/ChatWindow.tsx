@@ -6,7 +6,7 @@ import { fetchMessages } from '../../store/slices/chatSlice';
 import './ChatWindow.css';
 
 interface ChatWindowProps {
-  sessionId: string;
+  sessionId?: string;
 }
 
 const ChatWindow: React.FC<ChatWindowProps> = ({ sessionId }) => {
