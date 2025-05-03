@@ -80,6 +80,28 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ sessionId }) => {
             )}
             <div className="message-content">
               <div className="message-text">{message.content}</div>
+              {/* Audio playback for assistant messages with segments (hidden UI, just play) */}
+              {message.role === 'assistant' && Array.isArray(message.audioSegments) && message.audioSegments.length > 0 && (
+                message.audioSegments.map((segment, idx) => {
+                  const shouldPlay =
+                    currentPlayingIndex !== null &&
+                    currentPlayingIndex.messageId === message.id &&
+                    currentPlayingIndex.segmentIndex === idx;
+                  if (shouldPlay) {
+                    console.debug('[ChatWindow] Playing AudioPlayer for', { messageId: message.id, segmentIndex: idx, segment });
+                  }
+                  // Render AudioPlayer only for playback, no visible UI
+                  return shouldPlay ? (
+                    <AudioPlayer
+                      key={idx}
+                      audioData={segment.audio}
+                      text={segment.text}
+                      shouldPlay={shouldPlay}
+                      onComplete={() => handleAudioComplete(message.id, idx, message.audioSegments!.length)}
+                    />
+                  ) : null;
+                })
+              )}
             </div>
           </div>
         ))}

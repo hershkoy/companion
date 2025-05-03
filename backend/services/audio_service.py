@@ -79,6 +79,7 @@ class AudioService:
         sentences = [s.strip() for s in text.split('.') if s.strip()]
         wav_files = []  # Keep track of temporary wav files
         results = []
+        logger.debug(f"[TTS] Sentences to process: {sentences}")
 
         try:
             with ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -101,10 +102,11 @@ class AudioService:
                             # Read and encode the audio file
                             with open(wav_file.name, 'rb') as audio_file:
                                 audio_base64 = base64.b64encode(audio_file.read()).decode('utf-8')
-                            
+                            logger.debug(f"[TTS] Segment created for idx={sentence_idx}: {sentences[sentence_idx]}")
                             results.append({
                                 'text': sentences[sentence_idx],
-                                'audio': audio_base64
+                                'audio': audio_base64,
+                                'idx': sentence_idx  # Add index for sorting
                             })
                     except Exception as e:
                         logger.error(f"Error processing sentence {sentence_idx + 1}: {str(e)}")
@@ -118,7 +120,11 @@ class AudioService:
                 except Exception as e:
                     logger.warning(f"Could not delete temporary wav file {wav_file}: {e}")
 
-        return results
+        # Sort results by original sentence order
+        results_sorted = sorted(results, key=lambda x: x['idx'])
+        logger.debug(f"[TTS] Final segment order: {[r['text'] for r in results_sorted]}")
+        # Remove idx before returning
+        return [{k: v for k, v in r.items() if k != 'idx'} for r in results_sorted]
 
     def transcribe_audio(self, audio_file_path: str) -> tuple:
         """Transcribe audio using Whisper"""
