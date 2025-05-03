@@ -49,8 +49,10 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
       setError(null);
       if (!audioBlob) throw new Error('No audio recorded');
       const result = await dispatch(sendAudioMessage({ sessionId: sid, audioBlob })).unwrap();
-      if (!result.success) {
-        throw new Error(result.error || 'Failed to process audio');
+      if (result.session_id && result.session_id !== localSessionId) {
+        setLocalSessionId(result.session_id);
+        dispatch(setCurrentSession(result.session_id));
+        dispatch(fetchSessions());
       }
       retryCountRef.current = 0; // Reset retry count on success
     } catch (err) {
@@ -93,22 +95,8 @@ export function AudioRecorder({ sessionId }: AudioRecorderProps): JSX.Element {
           if (audioBlob.size === 0) {
             throw new Error('No audio data recorded');
           }
-          if (!localSessionId) {
-            // Create a new session first
-            setCreatingSession(true);
-            try {
-              const session = await dispatch(createSession('New Chat')).unwrap();
-              const sid = session.id || session.session_id;
-              setLocalSessionId(sid);
-              dispatch(setCurrentSession(sid));
-              dispatch(fetchSessions());
-              await sendAudioWithRetry(audioBlob, sid);
-            } finally {
-              setCreatingSession(false);
-            }
-          } else {
-            await sendAudioWithRetry(audioBlob, localSessionId);
-          }
+          const sid = localSessionId || 'new';
+          await sendAudioWithRetry(audioBlob, sid);
         } finally {
           // Clean up
           stream.getTracks().forEach(track => track.stop());

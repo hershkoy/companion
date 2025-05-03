@@ -28,17 +28,21 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ sessionId }) => {
     if (lastAudioMessageId && !playedMessagesRef.current.has(lastAudioMessageId)) {
       playedMessagesRef.current.add(lastAudioMessageId);
       setCurrentPlayingIndex({ messageId: lastAudioMessageId, segmentIndex: 0 });
+      console.log('[ChatWindow] Set currentPlayingIndex to', { messageId: lastAudioMessageId, segmentIndex: 0 });
     }
   }, [lastAudioMessageId]);
 
   // Handle audio segment completion
   const handleAudioComplete = (messageId: string, segmentIndex: number, totalSegments: number) => {
+    console.log('[ChatWindow] Audio segment ended', { messageId, segmentIndex, totalSegments });
     if (segmentIndex < totalSegments - 1) {
       // Play next segment in the same message
       setCurrentPlayingIndex({ messageId, segmentIndex: segmentIndex + 1 });
+      console.log('[ChatWindow] Advancing to next segment', { messageId, segmentIndex: segmentIndex + 1 });
     } else {
       // End of segments for this message
       setCurrentPlayingIndex(null);
+      console.log('[ChatWindow] Finished all segments for message', messageId);
     }
   };
 
@@ -78,22 +82,31 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ sessionId }) => {
               <div className="message-text">{message.content}</div>
               {message.role === 'assistant' && message.audioSegments && (
                 <div className="audio-segments">
-                  {message.audioSegments.map((segment, index) => (
-                    <AudioPlayer
-                      key={index}
-                      audioData={segment.audio}
-                      text={segment.text}
-                      shouldPlay={
-                        currentPlayingIndex?.messageId === message.id &&
-                        currentPlayingIndex?.segmentIndex === index
-                      }
-                      onComplete={() => handleAudioComplete(
-                        message.id,
-                        index,
-                        message.audioSegments?.length || 0
-                      )}
-                    />
-                  ))}
+                  <div className="assistant-full-message">{message.content}</div>
+                  {message.audioSegments.map((segment, index) => {
+                    const shouldPlay =
+                      currentPlayingIndex?.messageId === message.id &&
+                      currentPlayingIndex?.segmentIndex === index;
+                    console.log('[ChatWindow] Rendering <audio>', {
+                      messageId: message.id,
+                      segmentIndex: index,
+                      shouldPlay,
+                      src: segment.audio.slice(0, 32) + '...'
+                    });
+                    return (
+                      <audio
+                        key={index}
+                        src={`data:audio/wav;base64,${segment.audio}`}
+                        autoPlay={shouldPlay}
+                        onEnded={() => handleAudioComplete(
+                          message.id,
+                          index,
+                          message.audioSegments?.length || 0
+                        )}
+                        style={{ display: 'none' }}
+                      />
+                    );
+                  })}
                 </div>
               )}
             </div>

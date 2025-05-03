@@ -424,52 +424,43 @@ def create_app(config_class=Config):
             chat_id = request.form.get('sessionId')
             if not chat_id:
                 return jsonify({"success": False, "error": "Chat ID is required"}), 400
-                
+
+            # If chat_id is 'new' or not found, create a new session
+            if chat_id == 'new' or not conversation_store._conversations.get(chat_id):
+                title = "New Chat"
+                chat_id = f"chat-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{os.urandom(3).hex()}"
+                conversation_store.create_chat(chat_id, title)
+
             if 'audio' not in request.files:
                 return jsonify({'error': 'No audio file provided'}), 400
-            
             audio_file = request.files['audio']
             if not audio_file:
                 return jsonify({'error': 'No audio file provided'}), 400
-            
+
             num_ctx = int(request.form.get('num_ctx', '2048'))
             temp_path = None
-            
+
             try:
                 logger.info(f"Processing request for chat: {chat_id}")
-                
-                # Create a temporary file that will be automatically cleaned up
                 with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as temp_audio:
                     temp_path = temp_audio.name
                     audio_file.save(temp_path)
-                
-                # Transcribe the audio
                 transcription, info = audio_service.transcribe_audio(temp_path)
-                
-                # Store user message in conversation history
                 conversation_store.add_message(chat_id, {
                     'type': 'user',
                     'text': transcription
                 })
-                
-                # Get AI response with conversation history
-                max_history_tokens = int(num_ctx * 0.75)  # Use 75% of context window for history
+                max_history_tokens = int(num_ctx * 0.75)
                 ai_response = ai_service.get_response(transcription, chat_id, max_history_tokens)
-                
-                # Store AI response in conversation history
                 conversation_store.add_message(chat_id, {
                     'type': 'ai',
                     'text': ai_response
                 })
-                
-                # Process text to speech
                 audio_segments = audio_service.process_text_to_speech(ai_response)
-                
-                # Start background title generation
                 asyncio.run(update_chat_title_background(chat_id, conversation_store.get_history(chat_id)))
-                
                 return jsonify({
                     'success': True,
+                    'session_id': chat_id,
                     'transcription': transcription,
                     'response': {
                         'agentMessage': ai_response,
@@ -480,15 +471,12 @@ def create_app(config_class=Config):
                         'probability': float(info.language_probability)
                     }
                 })
-            
             finally:
-                # Clean up temporary file
                 if temp_path and os.path.exists(temp_path):
                     try:
                         os.unlink(temp_path)
                     except Exception as e:
                         logger.warning(f"Could not delete temporary file {temp_path}: {e}")
-
         except Exception as e:
             logger.error(f"Error during processing: {str(e)}")
             return jsonify({

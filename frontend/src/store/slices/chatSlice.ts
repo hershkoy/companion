@@ -96,16 +96,29 @@ export const sendMessage = createAsyncThunk(
 // Send an audio message
 export const sendAudioMessage = createAsyncThunk(
   'chat/sendAudioMessage',
-  async ({ sessionId, audioBlob }: { sessionId: string; audioBlob: Blob }) => {
+  async ({ sessionId, audioBlob }: { sessionId: string; audioBlob: Blob }, { dispatch }) => {
     const formData = new FormData();
     formData.append('audio', audioBlob);
-    
-    const response = await apiClient.post(`/sessions/${sessionId}/audio`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+    formData.append('sessionId', sessionId);
+
+    // Always use /api/transcribe for both new and existing sessions
+    const response = await apiClient.post('/transcribe', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
     });
-    return response.data.message;
+    const { session_id, response: aiResponse, transcription } = response.data;
+    const now = new Date().toISOString();
+    const message = {
+      id: `${session_id}-user-1-${Date.now()}`,
+      content: transcription,
+      role: 'user' as 'user',
+      created_at: now,
+      updated_at: now,
+      timestamp: now,
+    };
+    dispatch(setCurrentSession(session_id));
+    const segments = aiResponse?.segments || undefined;
+    const agentMessage = aiResponse?.agentMessage || undefined;
+    return { message, session_id, segments, agentMessage };
   }
 );
 
@@ -204,8 +217,36 @@ const chatSlice = createSlice({
       })
       .addCase(sendAudioMessage.fulfilled, (state, action) => {
         state.status = 'succeeded';
-        state.messages.push(action.payload);
-        state.lastAudioMessageId = action.payload.id;
+        console.debug('[sendAudioMessage.fulfilled] payload:', action.payload);
+        // Always push the user message first
+        const userMsg = action.payload.message;
+        state.messages.push(userMsg);
+        state.lastAudioMessageId = userMsg.id;
+        console.debug('[sendAudioMessage.fulfilled] user message pushed:', userMsg);
+        // If there is an assistant message (agentMessage), push it too
+        if (action.payload.agentMessage) {
+          let assistantMsg: any = {
+            id: `${action.payload.session_id}-assistant-1-${Date.now()}`,
+            content: action.payload.agentMessage,
+            role: 'assistant',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            timestamp: new Date().toISOString(),
+          };
+          // Attach audioSegments if present
+          if (action.payload.segments) {
+            assistantMsg.audioSegments = action.payload.segments;
+            console.debug('[sendAudioMessage.fulfilled] assistant message with audioSegments:', assistantMsg);
+          } else {
+            console.debug('[sendAudioMessage.fulfilled] assistant message (no audioSegments):', assistantMsg);
+          }
+          state.messages.push(assistantMsg);
+          state.lastAudioMessageId = assistantMsg.id;
+        }
+        if (action.payload.session_id && state.currentSessionId !== action.payload.session_id) {
+          state.currentSessionId = action.payload.session_id;
+        }
+        console.debug('[sendAudioMessage.fulfilled] Redux state updated:', state);
       })
       .addCase(sendAudioMessage.rejected, (state, action) => {
         state.status = 'failed';

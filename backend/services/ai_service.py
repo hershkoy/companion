@@ -13,6 +13,7 @@ class AIService:
 
     def get_response(self, prompt: str, chat_id: str, max_tokens: Optional[int] = None) -> str:
         """Get AI response using configured service"""
+        logger.info(f"[AIService] Getting response for chat {chat_id} with service {self.service}")
         if self.service == 'n8n':
             return self._get_n8n_response(prompt, chat_id)
         elif self.service == 'ollama':
