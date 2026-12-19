@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -51,6 +52,61 @@ def ensure_session(session_id: str, title: str = "New conversation") -> None:
             )
 
 
+def create_session(title: str = "New conversation") -> dict:
+    session_id = uuid.uuid4().hex
+    ensure_session(session_id, title.strip() or "New conversation")
+    session = get_session(session_id)
+    if session is None:
+        raise RuntimeError("Could not create the conversation.")
+    return session
+
+
+def get_session(session_id: str) -> dict | None:
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT s.id, s.title, s.created_at, s.updated_at, COUNT(m.id) AS message_count
+            FROM sessions s
+            LEFT JOIN messages m ON m.session_id = s.id
+            WHERE s.id = ?
+            GROUP BY s.id
+            """,
+            (session_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def rename_session(session_id: str, title: str) -> dict | None:
+    cleaned = " ".join(title.split()).strip()[:80]
+    if not cleaned:
+        raise ValueError("Give the conversation a name.")
+    with connect() as conn:
+        cursor = conn.execute(
+            "UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?",
+            (cleaned, _now(), session_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+    return get_session(session_id)
+
+
+def delete_session(session_id: str) -> list[str] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT id FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        if row is None:
+            return None
+        audio_paths = [
+            item["audio_path"]
+            for item in conn.execute(
+                "SELECT audio_path FROM messages WHERE session_id = ? AND audio_path IS NOT NULL",
+                (session_id,),
+            ).fetchall()
+            if item["audio_path"]
+        ]
+        conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+    return audio_paths
+
+
 def add_message(session_id: str, role: str, content: str, audio_path: str | None = None) -> int:
     ensure_session(session_id)
     now = _now()
@@ -88,7 +144,13 @@ def history(session_id: str, limit: int = 200) -> list[dict]:
 def list_sessions() -> list[dict]:
     with connect() as conn:
         rows = conn.execute(
-            "SELECT id, title, created_at, updated_at FROM sessions ORDER BY updated_at DESC"
+            """
+            SELECT s.id, s.title, s.created_at, s.updated_at, COUNT(m.id) AS message_count
+            FROM sessions s
+            LEFT JOIN messages m ON m.session_id = s.id
+            GROUP BY s.id
+            ORDER BY s.updated_at DESC
+            """
         ).fetchall()
     return [dict(row) for row in rows]
 

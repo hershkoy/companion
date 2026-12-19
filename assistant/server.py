@@ -32,6 +32,17 @@ class ContextSize(BaseModel):
     size: int
 
 
+class SessionCreate(BaseModel):
+    title: str | None = None
+
+
+class SessionRename(BaseModel):
+    title: str
+
+
+_usage_by_session: dict[str, dict] = {}
+
+
 @app.on_event("startup")
 def startup() -> None:
     memory.init_db()
@@ -79,9 +90,51 @@ def sessions() -> list[dict]:
     return memory.list_sessions()
 
 
+@app.post("/api/sessions")
+def create_session(body: SessionCreate | None = None) -> dict:
+    title = (body.title if body and body.title else "New conversation")
+    session = memory.create_session(title)
+    session["messages"] = []
+    session["usage"] = _session_usage(session["id"])
+    return session
+
+
 @app.get("/api/sessions/{session_id}")
 def session_detail(session_id: str) -> dict:
-    return {"id": session_id, "messages": memory.session_messages(session_id)}
+    session = memory.get_session(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    session["messages"] = memory.session_messages(session_id)
+    session["usage"] = _session_usage(session_id)
+    return session
+
+
+@app.patch("/api/sessions/{session_id}")
+def rename_session(session_id: str, body: SessionRename) -> dict:
+    try:
+        session = memory.rename_session(session_id, body.title)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if session is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return session
+
+
+@app.delete("/api/sessions/{session_id}")
+def delete_session(session_id: str) -> dict:
+    audio_paths = memory.delete_session(session_id)
+    if audio_paths is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    for name in audio_paths:
+        path = (AUDIO_DIR / Path(name).name).resolve()
+        if path.parent == AUDIO_DIR.resolve() and path.exists():
+            path.unlink()
+    log_path = ROOT / "data" / "conversations" / f"{session_id}.md"
+    if log_path.exists():
+        log_path.unlink()
+    _usage_by_session.pop(session_id, None)
+    _refresh_latest_log(session_id)
+    return {"deleted": session_id}
 
 
 @app.get("/api/audio/{name}")
@@ -133,6 +186,7 @@ async def _answer(session_id: str, user_text: str, voice_name: str | None, reque
 
     filename = f"{uuid.uuid4().hex}.wav"
     memory.add_message(session_id, "assistant", answer, filename)
+    _usage_by_session[session_id] = usage
     _write_log(session_id)
 
     async def chunks():
@@ -173,6 +227,15 @@ async def _answer(session_id: str, user_text: str, voice_name: str | None, reque
     )
 
 
+def _session_usage(session_id: str) -> dict:
+    usage = dict(_usage_by_session.get(session_id) or {})
+    usage.setdefault("used", 0)
+    usage.setdefault("prompt_tokens", 0)
+    usage.setdefault("reply_tokens", 0)
+    usage["size"] = brain.context_size()
+    return usage
+
+
 def _write_log(session_id: str) -> None:
     log_dir = ROOT / "data" / "conversations"
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -181,5 +244,20 @@ def _write_log(session_id: str) -> None:
         speaker = "You" if message["role"] == "user" else "Kokoro"
         lines.append(f"**{speaker}:** {message['content']}")
         lines.append("")
-    (log_dir / "latest.md").write_text("\n".join(lines), encoding="utf-8")
-    (log_dir / f"{session_id}.md").write_text("\n".join(lines), encoding="utf-8")
+    text = "\n".join(lines)
+    (log_dir / "latest.md").write_text(text, encoding="utf-8")
+    (log_dir / f"{session_id}.md").write_text(text, encoding="utf-8")
+
+
+def _refresh_latest_log(deleted_id: str) -> None:
+    latest = ROOT / "data" / "conversations" / "latest.md"
+    if not latest.exists():
+        return
+    current = latest.read_text(encoding="utf-8")
+    if not current.startswith(f"# {deleted_id}"):
+        return
+    remaining = memory.list_sessions()
+    if not remaining:
+        latest.write_text("", encoding="utf-8")
+        return
+    _write_log(remaining[0]["id"])

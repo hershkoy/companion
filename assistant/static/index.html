@@ -7,49 +7,63 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <main>
-    <header>
-      <div>
-        <p class="eyebrow">Local voice assistant</p>
-        <h1>Kokoro</h1>
+  <div class="shell">
+    <aside class="sessions">
+      <div class="sessions-top">
+        <p class="eyebrow">Conversations</p>
+        <button type="button" id="new-session">New</button>
       </div>
-      <p id="status" class="status">Checking…</p>
-    </header>
+      <div id="session-list" class="session-list"></div>
+    </aside>
 
-    <section class="context" aria-label="Context window">
-      <div class="context-top">
-        <p id="context-label" class="context-label">Context 0 / 4096</p>
-        <label class="context-size">
-          Window
-          <select id="context-size"></select>
+    <main>
+      <header>
+        <div>
+          <p class="eyebrow">Local voice assistant</p>
+          <h1 id="session-title">Kokoro</h1>
+        </div>
+        <div class="header-actions">
+          <p id="status" class="status">Checking…</p>
+          <button type="button" id="rename-session">Rename</button>
+          <button type="button" id="delete-session">Delete</button>
+        </div>
+      </header>
+
+      <section class="context" aria-label="Context window">
+        <div class="context-top">
+          <p id="context-label" class="context-label">Context 0 / 4096</p>
+          <label class="context-size">
+            Window
+            <select id="context-size"></select>
+          </label>
+        </div>
+        <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="4096" aria-valuenow="0" id="context-meter">
+          <div id="context-fill" class="meter-fill"></div>
+        </div>
+      </section>
+
+      <section id="thread" class="thread" aria-live="polite"></section>
+
+      <form id="composer">
+        <label class="sr" for="text">Message</label>
+        <input id="text" name="text" autocomplete="off" placeholder="Ask something, or hold the button and speak">
+        <button type="submit" id="send">Send</button>
+        <button type="button" id="stop" disabled>Stop</button>
+      </form>
+
+      <div class="talk">
+        <button type="button" id="talk">Hold to talk</button>
+        <label>
+          Voice
+          <select id="voice">
+            <option value="ryan">Ryan</option>
+            <option value="aiden">Aiden</option>
+          </select>
         </label>
       </div>
-      <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="4096" aria-valuenow="0" id="context-meter">
-        <div id="context-fill" class="meter-fill"></div>
-      </div>
-    </section>
-
-    <section id="thread" class="thread" aria-live="polite"></section>
-
-    <form id="composer">
-      <label class="sr" for="text">Message</label>
-      <input id="text" name="text" autocomplete="off" placeholder="Ask something, or hold the button and speak">
-      <button type="submit" id="send">Send</button>
-      <button type="button" id="stop" disabled>Stop</button>
-    </form>
-
-    <div class="talk">
-      <button type="button" id="talk">Hold to talk</button>
-      <label>
-        Voice
-        <select id="voice">
-          <option value="ryan">Ryan</option>
-          <option value="aiden">Aiden</option>
-        </select>
-      </label>
-    </div>
-    <p id="hint" class="hint">Wait until the reply finishes, or press Stop to interrupt speech. Headphones help.</p>
-  </main>
+      <p id="hint" class="hint">Wait until the reply finishes, or press Stop to interrupt speech. Headphones help.</p>
+    </main>
+  </div>
   <audio id="player" hidden></audio>
   <script src="/static/app.js"></script>
 </body>

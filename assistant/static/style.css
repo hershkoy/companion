@@ -19,11 +19,70 @@ body {
   color: var(--ink);
 }
 
+.shell {
+  height: 100vh;
+  display: flex;
+}
+
+.sessions {
+  width: 260px;
+  flex: none;
+  padding: 20px 14px;
+  border-right: 1px solid #3a3028;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: rgba(20, 17, 14, 0.55);
+}
+
+.sessions-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.session-list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.session-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+}
+
+.session-item.active {
+  border-color: var(--accent);
+  background: #2c241c;
+}
+
+.session-item strong {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-item span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 main {
-  width: min(760px, calc(100% - 32px));
+  flex: 1;
+  min-width: 0;
   height: 100vh;
   margin: 0 auto;
-  padding: 24px 0 20px;
+  padding: 24px 24px 20px;
   display: flex;
   flex-direction: column;
 }
@@ -35,6 +94,14 @@ header {
   align-items: end;
   margin-bottom: 16px;
 }
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.header-actions button { padding: 8px 12px; }
 
 .context {
   margin-bottom: 16px;
@@ -112,6 +179,11 @@ h1 { margin: 4px 0 0; font-weight: 600; }
 .bubble.assistant { align-self: flex-start; background: var(--bot); }
 .bubble small { display: block; color: var(--muted); margin-bottom: 4px; }
 
+.empty {
+  margin: auto;
+  color: var(--muted);
+}
+
 form, .talk {
   display: flex;
   gap: 10px;
@@ -130,6 +202,7 @@ input { flex: 1; padding: 12px 14px; }
 button { padding: 12px 16px; cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: wait; }
 #stop:not(:disabled) { border-color: #e07a5f; color: #f0c48a; }
+#delete-session { border-color: #e07a5f; color: #f0c48a; }
 
 #talk {
   flex: 1;
@@ -150,4 +223,16 @@ button:disabled { opacity: 0.55; cursor: wait; }
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+@media (max-width: 800px) {
+  .shell { flex-direction: column; }
+  .sessions {
+    width: 100%;
+    max-height: 180px;
+    border-right: 0;
+    border-bottom: 1px solid #3a3028;
+  }
+  main { height: auto; flex: 1; min-height: 0; }
+  header { align-items: start; flex-direction: column; }
 }
