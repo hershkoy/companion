@@ -1,201 +1,50 @@
-# Deep Memory Chat Application
+# Kokoro
 
-A sophisticated chat application with hybrid Chain-of-Thought (CoT) and Retrieval-Augmented Generation (RAG) capabilities, built with Flask and React.
+A local, turn-based voice assistant. You speak or type, a GPU model answers, and the reply is spoken back. Questions about the date, the news, or other changing facts are looked up before the answer is spoken.
 
-## Features
+The earlier Flask, React, Whisper, and Kokoro-82M setup is still in this folder. This assistant replaces it for day-to-day use.
 
-- Dynamic LLM model selection via Ollama integration
-- Multiple thinking modes: Chain-of-Thought, RAG, and Hybrid
-- Intelligent background document indexing
-- Dual embedder strategy (light/deep) for optimal performance
-- Real-time GPU utilization monitoring
-- Configurable retrieval parameters
-- Modern React frontend with Redux state management
+## What runs
 
-## System Requirements
+| Piece | Choice | Why |
+| --- | --- | --- |
+| Brain | `qwen3:8b` through Ollama, on the NVIDIA GPU | Tool calling, and it can stay loaded beside the speech models. `qwen3:14b` fills the card and makes the next spoken reply several times slower |
+| Speech recognition | Qwen3-ASR 1.7B in speech.cpp | Already available locally, and more accurate than the 0.6B model |
+| Voice | Qwen3-TTS 1.7B, voice `ryan` or `aiden` | The strongest English voice speech.cpp can run here. Its English preset voices are male |
+| Lookup | Local clock, Google News, Wikipedia | Used when the question needs a current fact |
 
-- Python 3.8+
-- Node.js 16+
-- NVIDIA GPU (recommended)
-- SQLite 3
-- Docker (for Chroma vector store)
-- Ollama (running locally or in Docker)
+Haru cannot share the GPU with this assistant. Stop a Haru session before starting Kokoro.
 
-## Quick Start
+## Start
 
-1. Clone the repository:
-```bash
-git clone <repository-url>
-cd kokoro
+Ollama must be running, and `qwen3:8b` must already be pulled.
+
+```powershell
+cd D:\WORK\Projs\AI\audio\kokoro
+.\start.ps1
 ```
 
-2. Start Chroma vector store:
-```bash
-docker-compose up -d chroma
+Then open http://127.0.0.1:8787
+
+Hold **Hold to talk**, speak, and release. You can also type. The page starts speaking as soon as the first audio arrives. `qwen3:14b` can be selected with `OLLAMA_MODEL`, but on this 12 GB card it crowds out the speech models and the reply gets much slower.
+
+Conversation text is saved in `assistant\data\conversations\latest.md`.
+
+## Requirements
+
+- NVIDIA GPU with about 12 GB of memory
+- [speech.cpp](https://github.com/nyosegawa/speech.cpp) 0.20 or newer
+- Ollama with `qwen3:8b`
+- ffmpeg, for microphone recordings
+- Python 3.14 environment in `.venv`
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r assistant\requirements.txt
+ollama pull qwen3:8b
+speech pull qwen3-tts-1.7b
+speech pull qwen3-asr-1.7b
+speech pull silero-vad
 ```
 
-3. Set up the backend:
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows: .\venv\Scripts\activate
-pip install -r requirements.txt
-python db/init_db.py  # Initialize database
-```
-
-4. Configure environment variables:
-Create a `.env` file in the backend directory:
-```env
-FLASK_APP=app.py
-FLASK_ENV=development
-DATABASE_URL=sqlite:///database.db
-CHROMA_HOST=localhost
-CHROMA_PORT=8000
-GPU_IDLE_THRESHOLD=10
-IDLE_THRESHOLD_SECONDS=600
-OLLAMA_BASE_URL=http://localhost:11434  # Adjust if Ollama is running elsewhere
-```
-
-5. Start the backend:
-```bash
-flask run
-```
-
-6. Set up and start the frontend (in a new terminal):
-```bash
-cd frontend
-npm install
-npm start
-```
-
-The application will be available at:
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:5000
-- Chroma: http://localhost:8000
-
-## Environment Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| FLASK_APP | Flask application entry point | app.py |
-| FLASK_ENV | Environment (development/production) | development |
-| DATABASE_URL | SQLite database URL | sqlite:///database.db |
-| CHROMA_HOST | Chroma server host | localhost |
-| CHROMA_PORT | Chroma server port | 8000 |
-| GPU_IDLE_THRESHOLD | GPU utilization threshold (%) | 10 |
-| IDLE_THRESHOLD_SECONDS | Idle time before background indexing | 600 |
-| OLLAMA_BASE_URL | Ollama API endpoint | http://localhost:11434 |
-
-## Architecture
-
-### Backend Components
-
-- **Flask Application**: RESTful API with Blueprint organization
-- **SQLite Database**: Stores sessions, messages, documents, and configuration
-- **Chroma Vector Store**: Manages document embeddings for retrieval
-- **Background Services**:
-  - GPU Monitor: Tracks GPU utilization
-  - Model Manager: Handles LLM loading/unloading
-  - Indexing Scheduler: Manages background document processing
-
-### Frontend Components
-
-- **React + Redux**: State management and UI components
-- **Real-time Updates**: GPU status and indexing progress
-- **Configurable Interface**: Model selection and thinking mode controls
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | /api/sessions | List all sessions |
-| POST | /api/sessions | Create new session |
-| GET | /api/sessions/{id}/messages | Get session messages |
-| POST | /api/sessions/{id}/messages | Send message |
-| GET | /api/config/{session_id} | Get session config |
-| PUT | /api/config/{session_id} | Update session config |
-| GET | /api/embeddings/status | Check indexing status |
-
-## Development
-
-### Running Services
-
-1. Start Chroma (required for vector storage):
-```bash
-docker-compose up -d chroma
-```
-
-2. Start the backend (in development mode):
-```bash
-cd backend
-. venv/bin/activate  # On Windows: .\venv\Scripts\activate
-flask run --debug
-```
-
-3. Start the frontend development server:
-```bash
-cd frontend
-npm start
-```
-
-### Code Style
-
-Backend:
-- Black formatter (line length: 100)
-- Flake8 linter
-- isort for import sorting
-
-Frontend:
-- ESLint (Airbnb style)
-- Prettier formatter
-
-### Running Tests
-
-Backend:
-```bash
-cd backend
-pytest
-```
-
-Frontend:
-```bash
-cd frontend
-npm test
-```
-
-MCP browser tools:
-npx @agentdeskai/browser-tools-server
-
-### Background Indexing
-
-The system automatically starts document indexing when:
-1. GPU utilization is below threshold (default: 10%)
-2. No user activity for configured duration (default: 10 minutes)
-
-To manually trigger indexing:
-```bash
-curl -X POST http://localhost:5000/api/embeddings/index
-```
-
-### Development Commands
-
-Use the Makefile for common tasks:
-```bash
-make install      # Install dependencies
-make start       # Start backend and frontend
-make test        # Run all tests
-make lint        # Run linting
-make db-init     # Initialize database
-```
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a Pull Request
-
-## License
-
-[MIT License](LICENSE)
+`start.ps1` picks the NVIDIA device by name. On this machine the device order can change, so the assistant does not assume the NVIDIA card is `Vulkan0`.
